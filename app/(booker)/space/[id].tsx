@@ -2,8 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import React, { useLayoutEffect } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { PhotoCarousel } from '@/src/components/PhotoCarousel';
 import {
   AppText,
@@ -15,6 +13,7 @@ import {
 import { amenityLabel, categoryLabel } from '@/src/constants/amenities';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { radius, spacing } from '@/src/theme/tokens';
 import { formatPriceLabel } from '@/src/utils/pricing';
 
@@ -24,7 +23,7 @@ export default function SpaceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { palette } = useTheme();
   const { getSpace, favorites, toggleFavorite, user } = useApp();
   const space = id ? getSpace(id) : undefined;
@@ -93,7 +92,7 @@ export default function SpaceDetailScreen() {
           </AppText>
 
           <View style={styles.metaRow}>
-            <Meta icon="people-outline" label={`${space.capacity} guests`} />
+            <Meta icon="people-outline" label={`${space.capacity} people`} />
             <Meta
               icon="time-outline"
               label={`${space.openTime}–${space.closeTime}`}
@@ -159,7 +158,7 @@ export default function SpaceDetailScreen() {
         style={[
           styles.cta,
           {
-            paddingBottom: Math.max(insets.bottom, spacing.md),
+            paddingBottom: insets.bottom + spacing.sm,
             backgroundColor: palette.surface,
             borderTopColor: palette.border,
           },

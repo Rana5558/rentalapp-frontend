@@ -21,14 +21,14 @@ const OPTIONS: {
   {
     id: 'booker',
     title: 'I want to book',
-    subtitle: 'Find and reserve meeting rooms, offices, and event spaces.',
+    subtitle: 'Discover desks, rooms, and studios nearby — then book and get to work.',
     icon: 'search-outline',
   },
   {
     id: 'host',
     title: 'I want to host',
-    subtitle: 'List your spaces, manage requests, and track bookings.',
-    icon: 'home-outline',
+    subtitle: 'List your flexible workspace, manage requests, and welcome your community.',
+    icon: 'business-outline',
   },
 ];
 
@@ -40,9 +40,9 @@ export default function RoleSelectScreen() {
   return (
     <Screen>
       <View style={styles.content}>
-        <AppText variant="h1">How will you use the app?</AppText>
+        <AppText variant="h1">How will you use Offility?</AppText>
         <AppText variant="body" color={palette.muted}>
-          Choose how you want to get started. You can create an account next.
+          Book nearby workspaces — or list yours. You can create an account next.
         </AppText>
 
         <View style={styles.options}>

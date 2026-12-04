@@ -59,7 +59,7 @@ export default function LoginScreen() {
         <View style={styles.header}>
           <AppText variant="h1">Welcome back</AppText>
           <AppText variant="body" color={palette.muted}>
-            Sign in to manage bookings and spaces.
+            Sign in to book nearby workspaces or manage yours.
           </AppText>
         </View>
 

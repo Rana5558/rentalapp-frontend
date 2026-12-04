@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 
 import { AppProviders, useApp } from '@/src/context/AppProviders';
+import { FeedbackProvider } from '@/src/context/FeedbackProvider';
 import { ThemeProvider, useTheme } from '@/src/context/ThemeProvider';
 import { ThemeFade } from '@/src/components/ThemeFade';
 import { LoadingState, Screen } from '@/src/components/ui';
@@ -68,7 +69,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <AppProviders>
-        <RootNavigator />
+        <FeedbackProvider>
+          <RootNavigator />
+        </FeedbackProvider>
       </AppProviders>
     </ThemeProvider>
   );

@@ -2,8 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { BrandMark } from '@/src/components/BrandMark';
+import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
   PrimaryButton,
@@ -14,15 +16,29 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { radius, spacing } from '@/src/theme/tokens';
 import { formatDisplayDate } from '@/src/utils/dates';
 import { formatMoney } from '@/src/utils/pricing';
 
+function greetingForHour(hour: number) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function HostDashboardScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { palette, shadow } = useTheme();
-  const { user, getHostSpaces, getHostBookings, refreshToken, apiError } = useApp();
+  const {
+    user,
+    getHostSpaces,
+    getHostBookings,
+    getSpace,
+    refreshToken,
+    apiError,
+  } = useApp();
 
   const spaces = useMemo(() => {
     void refreshToken;
@@ -38,6 +54,10 @@ export default function HostDashboardScreen() {
   const confirmed = bookings.filter((b) => b.status === 'confirmed');
   const published = spaces.filter((s) => s.status === 'published');
 
+  const hostName = user?.businessName ?? user?.name ?? 'Host';
+  const firstName = (user?.name ?? hostName).split(' ')[0];
+  const greeting = greetingForHour(new Date().getHours());
+
   return (
     <Screen>
       <ScrollView
@@ -45,43 +65,64 @@ export default function HostDashboardScreen() {
           styles.content,
           {
             paddingTop: insets.top + spacing.md,
-            paddingBottom: insets.bottom + spacing.xl,
+            paddingBottom: spacing.xl,
           },
         ]}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <AppText variant="caption" color={palette.primary}>
-            OFFILITY HOST
+        <Animated.View entering={FadeInDown.duration(380)} style={styles.topBar}>
+          <BrandMark accessory={<RoleIndicator role="host" compact />} />
+          <Pressable
+            onPress={() => router.push('/(host)/(tabs)/profile')}
+            style={[
+              styles.avatar,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+            hitSlop={8}>
+            <AppText variant="label" color={palette.ink}>
+              {firstName.slice(0, 1).toUpperCase()}
+            </AppText>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeInDown.delay(50).duration(380)}
+          style={styles.greetingBlock}>
+          <AppText variant="caption" color={palette.muted}>
+            {greeting}
           </AppText>
-          <AppText variant="h1">{user?.businessName ?? user?.name ?? 'Host'}</AppText>
+          <AppText variant="h1" numberOfLines={2}>
+            {hostName}
+          </AppText>
           <AppText variant="body" color={palette.muted}>
-            Manage your workspaces, requests, and confirmed bookings.
+            Review requests and keep your workspaces ready.
           </AppText>
-        </View>
+          {apiError ? (
+            <AppText variant="caption" color={palette.danger}>
+              {apiError}
+            </AppText>
+          ) : null}
+        </Animated.View>
 
-        {apiError ? (
-          <AppText variant="caption" color={palette.danger}>
-            {apiError}
-          </AppText>
-        ) : null}
-
-        <View style={styles.stats}>
+        <Animated.View entering={FadeInDown.delay(90).duration(380)} style={styles.stats}>
           <StatCard
             icon="business-outline"
             label="Published"
             value={String(published.length)}
+            onPress={() => router.push('/(host)/(tabs)/spaces')}
           />
           <StatCard
             icon="hourglass-outline"
             label="Pending"
             value={String(pending.length)}
+            onPress={() => router.push('/(host)/(tabs)/bookings')}
           />
           <StatCard
             icon="checkmark-circle-outline"
             label="Confirmed"
             value={String(confirmed.length)}
+            onPress={() => router.push('/(host)/(tabs)/bookings')}
           />
-        </View>
+        </Animated.View>
 
         <View style={styles.actions}>
           <PrimaryButton
@@ -110,39 +151,62 @@ export default function HostDashboardScreen() {
                 styles.emptyCard,
                 { backgroundColor: palette.surface, borderColor: palette.border },
               ]}>
-              <AppText color={palette.muted}>No pending requests right now.</AppText>
+              <View style={[styles.emptyIcon, { backgroundColor: palette.primarySoft }]}>
+                <Ionicons name="mail-open-outline" size={20} color={palette.primary} />
+              </View>
+              <AppText variant="bodyStrong">All caught up</AppText>
+              <AppText color={palette.muted} style={styles.emptyCopy}>
+                New booking requests will show up here.
+              </AppText>
             </View>
           ) : (
-            pending.slice(0, 3).map((booking) => (
-              <Pressable
-                key={booking.id}
-                style={({ pressed }) => [
-                  styles.card,
-                  shadow.soft,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                  },
-                  pressed && { opacity: 0.92 },
-                ]}
-                onPress={() =>
-                  router.push({
-                    pathname: '/(host)/booking-detail',
-                    params: { id: booking.id },
-                  })
-                }>
-                <View style={styles.cardTop}>
-                  <AppText variant="h3">{booking.bookerName}</AppText>
-                  <StatusBadge label="pending" tone="warning" />
-                </View>
-                <AppText color={palette.muted}>
-                  {formatDisplayDate(booking.date)} · {booking.startTime}–{booking.endTime}
-                </AppText>
-                <AppText variant="bodyStrong" color={palette.primary}>
-                  {formatMoney(booking.totalPrice)}
-                </AppText>
-              </Pressable>
-            ))
+            pending.slice(0, 3).map((booking) => {
+              const space = getSpace(booking.spaceId);
+              return (
+                <Pressable
+                  key={booking.id}
+                  style={({ pressed }) => [
+                    styles.card,
+                    shadow.soft,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                    },
+                    pressed && { opacity: 0.92 },
+                  ]}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(host)/booking-detail',
+                      params: { id: booking.id },
+                    })
+                  }>
+                  <View style={styles.cardTop}>
+                    <View style={styles.cardTitleBlock}>
+                      <AppText variant="h3" numberOfLines={1}>
+                        {booking.bookerName}
+                      </AppText>
+                      {space?.name ? (
+                        <AppText variant="caption" color={palette.muted} numberOfLines={1}>
+                          {space.name}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    <StatusBadge label="pending" tone="warning" />
+                  </View>
+                  <View style={styles.cardMeta}>
+                    <View style={styles.metaItem}>
+                      <Ionicons name="calendar-outline" size={14} color={palette.muted} />
+                      <AppText variant="caption" color={palette.muted} numberOfLines={1}>
+                        {formatDisplayDate(booking.date)} · {booking.startTime}–{booking.endTime}
+                      </AppText>
+                    </View>
+                    <AppText variant="bodyStrong" color={palette.ink}>
+                      {formatMoney(booking.totalPrice)}
+                    </AppText>
+                  </View>
+                </Pressable>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -154,42 +218,62 @@ function StatCard({
   icon,
   label,
   value,
+  onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
+  onPress?: () => void;
 }) {
   const { palette, shadow } = useTheme();
   return (
-    <View
-      style={[
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
         styles.stat,
         shadow.soft,
         { backgroundColor: palette.surface, borderColor: palette.border },
+        pressed && { opacity: 0.9 },
       ]}>
       <View style={[styles.statIcon, { backgroundColor: palette.primarySoft }]}>
         <Ionicons name={icon} size={16} color={palette.primary} />
       </View>
       <AppText variant="h2">{value}</AppText>
-      <AppText variant="caption" color={palette.muted}>
+      <AppText variant="caption" color={palette.muted} numberOfLines={1}>
         {label}
       </AppText>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.md,
   },
-  header: { gap: spacing.xs },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  greetingBlock: {
+    gap: 4,
+  },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: {
     flex: 1,
     borderRadius: radius.lg,
     padding: spacing.md,
-    gap: spacing.xxs,
+    gap: 2,
     borderWidth: 1,
   },
   statIcon: {
@@ -198,24 +282,55 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   actions: { gap: spacing.sm },
   emptyCard: {
     borderRadius: radius.lg,
-    padding: spacing.md,
+    padding: spacing.lg,
     borderWidth: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  emptyIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyCopy: {
+    textAlign: 'center',
   },
   card: {
     borderRadius: radius.lg,
     padding: spacing.md,
-    gap: spacing.xs,
+    gap: spacing.sm,
     borderWidth: 1,
   },
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
+  },
+  cardTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  cardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  metaItem: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 });

@@ -361,7 +361,7 @@ export function SpaceCard({
             {priceLabel}
           </AppText>
           <AppText variant="caption" color={palette.muted}>
-            {capacity} guests{rating > 0 ? ` · ★ ${rating.toFixed(1)}` : ''}
+            {capacity} people{rating > 0 ? ` · ★ ${rating.toFixed(1)}` : ''}
           </AppText>
         </View>
       </View>

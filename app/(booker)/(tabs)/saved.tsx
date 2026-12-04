@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   EmptyState,
@@ -15,7 +14,6 @@ import { formatPriceLabel } from '@/src/utils/pricing';
 
 export default function SavedScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { favorites, getPublishedSpaces, getSpace, toggleFavorite, user } =
     useApp();
 
@@ -32,14 +30,14 @@ export default function SavedScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + spacing.xl },
+          { paddingBottom: spacing.xl },
           saved.length === 0 && styles.centered,
         ]}>
         {saved.length === 0 ? (
           <EmptyState
-            title="No saved spaces"
-            subtitle="Tap the heart on any space to save it for later."
-            actionLabel="Explore spaces"
+            title="No saved workspaces"
+            subtitle="Tap the heart on any workspace to save it for later."
+            actionLabel="Find workspaces"
             onAction={() => router.push('/(booker)/(tabs)/explore')}
           />
         ) : (

@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppText,
@@ -29,7 +28,6 @@ function statusTone(
 
 export default function HostBookingsScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { palette, shadow } = useTheme();
   const { getHostBookings, getSpace, updateBookingStatus, refreshToken } = useApp();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -57,7 +55,7 @@ export default function HostBookingsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + spacing.xl },
+          { paddingBottom: spacing.xl },
           bookings.length === 0 && styles.centered,
         ]}>
         {error ? (

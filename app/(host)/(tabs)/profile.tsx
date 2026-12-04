@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountSwitcherSheet } from '@/src/components/AccountSwitcherSheet';
+import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
   Screen,
@@ -13,14 +14,16 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { radius, spacing } from '@/src/theme/tokens';
 
 export default function HostProfileScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { user, logout } = useApp();
   const { palette, mode, toggleTheme, shadow } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const signOut = async () => {
     setBusy(true);
@@ -41,7 +44,7 @@ export default function HostProfileScreen() {
           styles.content,
           {
             paddingTop: insets.top + spacing.md,
-            paddingBottom: insets.bottom + spacing.lg,
+            paddingBottom: spacing.lg,
           },
         ]}
         showsVerticalScrollIndicator={false}>
@@ -65,9 +68,28 @@ export default function HostProfileScreen() {
             </AppText>
           ) : null}
           <AppText color={palette.muted}>{user?.email}</AppText>
-          <AppText variant="caption" color={palette.muted}>
-            {user?.phone ? `${user.phone} · ` : ''}Host
+          {user?.phone ? (
+            <AppText variant="caption" color={palette.muted}>
+              {user.phone}
+            </AppText>
+          ) : null}
+          {user ? (
+            <View style={styles.roleWrap}>
+              <RoleIndicator role={user.role} />
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.section}>
+          <AppText variant="label" color={palette.muted}>
+            ACCOUNT
           </AppText>
+          <SettingsRow
+            icon="swap-horizontal-outline"
+            label="Switch Account"
+            value="Use your own User mode — same login, no other accounts"
+            onPress={() => setSwitcherOpen(true)}
+          />
         </View>
 
         <View style={styles.section}>
@@ -103,6 +125,11 @@ export default function HostProfileScreen() {
 
         <SecondaryButton label="Log out" onPress={signOut} disabled={busy} />
       </ScrollView>
+
+      <AccountSwitcherSheet
+        visible={switcherOpen}
+        onClose={() => setSwitcherOpen(false)}
+      />
     </Screen>
   );
 }
@@ -126,6 +153,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
+  },
+  roleWrap: {
+    marginTop: spacing.sm,
   },
   section: { gap: spacing.sm },
 });

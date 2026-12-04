@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountSwitcherSheet } from '@/src/components/AccountSwitcherSheet';
+import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
   Screen,
@@ -13,14 +14,16 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { radius, spacing } from '@/src/theme/tokens';
 
 export default function BookerProfileScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { user, logout } = useApp();
   const { palette, mode, toggleTheme, shadow } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const signOut = async () => {
     setBusy(true);
@@ -41,7 +44,7 @@ export default function BookerProfileScreen() {
           styles.content,
           {
             paddingTop: insets.top + spacing.md,
-            paddingBottom: insets.bottom + spacing.lg,
+            paddingBottom: spacing.lg,
           },
         ]}
         showsVerticalScrollIndicator={false}>
@@ -55,9 +58,40 @@ export default function BookerProfileScreen() {
           </LinearGradient>
           <AppText variant="h2">{user?.name ?? 'Guest'}</AppText>
           <AppText color={palette.muted}>{user?.email}</AppText>
-          <AppText variant="caption" color={palette.muted}>
-            {user?.phone ? `${user.phone} · ` : ''}Booker
+          {user?.phone ? (
+            <AppText variant="caption" color={palette.muted}>
+              {user.phone}
+            </AppText>
+          ) : null}
+          {user ? (
+            <View style={styles.roleWrap}>
+              <RoleIndicator role={user.role} />
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.section}>
+          <AppText variant="label" color={palette.muted}>
+            ACCOUNT
           </AppText>
+          <SettingsRow
+            icon="swap-horizontal-outline"
+            label="Switch Account"
+            value="Use your own Host mode — same login, no other accounts"
+            onPress={() => setSwitcherOpen(true)}
+          />
+          <SettingsRow
+            icon="calendar-outline"
+            label="My bookings"
+            value="View upcoming and past trips"
+            onPress={() => router.push('/(booker)/(tabs)/bookings')}
+          />
+          <SettingsRow
+            icon="heart-outline"
+            label="Saved spaces"
+            value="Spaces you liked"
+            onPress={() => router.push('/(booker)/(tabs)/saved')}
+          />
         </View>
 
         <View style={styles.section}>
@@ -73,26 +107,13 @@ export default function BookerProfileScreen() {
           />
         </View>
 
-        <View style={styles.section}>
-          <AppText variant="label" color={palette.muted}>
-            ACCOUNT
-          </AppText>
-          <SettingsRow
-            icon="calendar-outline"
-            label="My bookings"
-            value="View upcoming and past trips"
-            onPress={() => router.push('/(booker)/(tabs)/bookings')}
-          />
-          <SettingsRow
-            icon="heart-outline"
-            label="Saved spaces"
-            value="Spaces you liked"
-            onPress={() => router.push('/(booker)/(tabs)/saved')}
-          />
-        </View>
-
         <SecondaryButton label="Log out" onPress={signOut} disabled={busy} />
       </ScrollView>
+
+      <AccountSwitcherSheet
+        visible={switcherOpen}
+        onClose={() => setSwitcherOpen(false)}
+      />
     </Screen>
   );
 }
@@ -116,6 +137,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
+  },
+  roleWrap: {
+    marginTop: spacing.sm,
   },
   section: { gap: spacing.sm },
 });

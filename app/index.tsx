@@ -3,8 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { AnimatedScreen } from '@/src/components/AnimatedScreen';
 import {
   AppText,
@@ -14,6 +12,7 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { spacing } from '@/src/theme/tokens';
 
 const Image = ExpoImage as unknown as React.ComponentType<{
@@ -24,7 +23,7 @@ const Image = ExpoImage as unknown as React.ComponentType<{
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { user, isHydrated } = useApp();
   const { palette } = useTheme();
 

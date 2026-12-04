@@ -71,7 +71,7 @@ export default function RegisterScreen() {
         <View style={styles.header}>
           <AppText variant="h1">Create your account</AppText>
           <AppText variant="body" color={palette.muted}>
-            Join Offility to book venues or list your own spaces.
+            Join Offility to book flexible workspaces nearby — or list yours.
           </AppText>
         </View>
 
@@ -111,8 +111,8 @@ export default function RegisterScreen() {
           <View style={styles.roleRow}>
             {(
               [
-                { id: 'booker' as const, label: 'Book spaces' },
-                { id: 'host' as const, label: 'List spaces' },
+                { id: 'booker' as const, label: 'Book workspaces' },
+                { id: 'host' as const, label: 'List a workspace' },
               ] as const
             ).map((opt) => {
               const active = role === opt.id;

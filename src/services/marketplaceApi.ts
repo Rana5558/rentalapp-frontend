@@ -47,6 +47,15 @@ export const marketplaceApi = {
     return res.data.user;
   },
 
+  async switchRole(role: UserRole): Promise<AuthResult> {
+    const res = await apiRequest<AuthResult>('/auth/switch-role', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    await setAuthToken(res.data.accessToken);
+    return res.data;
+  },
+
   async updateProfile(patch: Partial<User>): Promise<User> {
     const res = await apiRequest<{ user: User }>('/users/me', {
       method: 'PATCH',

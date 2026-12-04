@@ -2,7 +2,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppText,
@@ -56,7 +55,6 @@ function SpaceThumb({ space }: { space: Space }) {
 
 export default function HostSpacesScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { palette, shadow } = useTheme();
   const { getHostSpaces, refreshToken } = useApp();
 
@@ -69,21 +67,21 @@ export default function HostSpacesScreen() {
     <Screen>
       <View style={styles.top}>
         <PrimaryButton
-          label="Add new space"
+          label="Add workspace"
           onPress={() => router.push('/(host)/spaces/new')}
         />
       </View>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + spacing.xl },
+          { paddingBottom: spacing.xl },
           spaces.length === 0 && styles.centered,
         ]}>
         {spaces.length === 0 ? (
           <EmptyState
-            title="No spaces yet"
-            subtitle="Create your first listing to start receiving bookings."
-            actionLabel="Create space"
+            title="No workspaces yet"
+            subtitle="List your first flexible workspace to start receiving bookings."
+            actionLabel="Add workspace"
             onAction={() => router.push('/(host)/spaces/new')}
           />
         ) : (

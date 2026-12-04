@@ -34,7 +34,10 @@ export type User = {
   name: string;
   email: string;
   phone: string;
+  /** Currently active account mode (Host or User). */
   role: UserRole;
+  /** Roles this user may switch into. */
+  roles?: UserRole[];
   avatarUrl?: string;
   businessName?: string;
 };

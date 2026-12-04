@@ -7,8 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { spacing } from '@/src/theme/tokens';
 
 type Props = {
@@ -26,7 +25,7 @@ export function KeyboardForm({
   contentContainerStyle,
   centered = false,
 }: Props) {
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
 
   return (
     <KeyboardAvoidingView
@@ -39,8 +38,8 @@ export function KeyboardForm({
           styles.content,
           centered && styles.centered,
           {
-            paddingTop: Math.max(insets.top, spacing.md) + spacing.md,
-            paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xl,
+            paddingTop: insets.top + spacing.md,
+            paddingBottom: insets.bottom + spacing.xl,
           },
           contentContainerStyle,
         ]}

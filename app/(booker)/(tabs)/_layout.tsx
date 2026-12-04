@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
 
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { useTheme } from '@/src/context/ThemeProvider';
 import { fonts } from '@/src/theme/tokens';
 
+const TAB_CONTENT_HEIGHT = 56;
+
 export default function BookerTabsLayout() {
   const { palette } = useTheme();
+  const insets = useAppSafeInsets();
 
   return (
     <Tabs
@@ -22,14 +25,16 @@ export default function BookerTabsLayout() {
         tabBarLabelStyle: {
           fontFamily: fonts.sansMedium,
           fontSize: 11,
+          marginBottom: 2,
         },
         animation: 'fade',
         sceneStyle: { backgroundColor: palette.canvas },
         tabBarStyle: {
           backgroundColor: palette.surface,
           borderTopColor: palette.border,
-          height: Platform.OS === 'ios' ? 88 : 64,
+          height: TAB_CONTENT_HEIGHT + insets.bottom,
           paddingTop: 6,
+          paddingBottom: insets.bottom,
         },
       }}>
       <Tabs.Screen

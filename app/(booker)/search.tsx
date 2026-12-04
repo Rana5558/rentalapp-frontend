@@ -1,8 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { DatePickerField } from '@/src/components/DatePickerField';
 import { TimePickerField } from '@/src/components/TimePickerField';
 import {
@@ -20,6 +18,7 @@ import {
 } from '@/src/constants/amenities';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { spacing } from '@/src/theme/tokens';
 import type { AmenityId, SpaceCategory } from '@/src/types/models';
 import { formatPriceLabel, parseTimeToMinutes } from '@/src/utils/pricing';
@@ -33,7 +32,7 @@ const SEARCH_MIN_HOURS = 1;
 
 export default function SearchScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { palette } = useTheme();
   const {
     user,
@@ -107,7 +106,7 @@ export default function SearchScreen() {
             </View>
             <View style={{ width: 110 }}>
               <TextField
-                label="Guests"
+                label="People"
                 value={searchFilters.capacity}
                 onChangeText={(v) => {
                   setSearchFilters({
@@ -204,7 +203,7 @@ export default function SearchScreen() {
 
         {results.length === 0 ? (
           <EmptyState
-            title="No spaces match"
+            title="No workspaces match"
             subtitle="Try another city, date, or clear some filters."
             actionLabel="Clear filters"
             onAction={() =>

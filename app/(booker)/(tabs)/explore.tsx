@@ -7,9 +7,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { AnimatedScreen } from '@/src/components/AnimatedScreen';
+import { BrandMark } from '@/src/components/BrandMark';
+import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
   SectionHeader,
@@ -18,13 +20,20 @@ import {
 import { CATEGORY_OPTIONS, categoryLabel } from '@/src/constants/amenities';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { radius, spacing } from '@/src/theme/tokens';
 import { formatPriceLabel } from '@/src/utils/pricing';
 import type { SpaceCategory } from '@/src/types/models';
 
+function greetingForHour(hour: number) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function ExploreScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useAppSafeInsets();
   const { palette, shadow } = useTheme();
   const {
     user,
@@ -46,6 +55,13 @@ export default function ExploreScreen() {
 
   const featured = useMemo(() => getPublishedSpaces().slice(0, 6), [getPublishedSpaces]);
   const firstName = user?.name?.split(' ')[0] ?? 'there';
+  const greeting = greetingForHour(new Date().getHours());
+
+  const searchSummary = [
+    searchFilters.location?.trim() || 'Anywhere nearby',
+    searchFilters.date,
+    `${searchFilters.capacity || '1'}+ people`,
+  ].join(' · ');
 
   return (
     <AnimatedScreen>
@@ -54,44 +70,67 @@ export default function ExploreScreen() {
           styles.content,
           {
             paddingTop: insets.top + spacing.md,
-            paddingBottom: insets.bottom + spacing.xl,
+            paddingBottom: spacing.xl,
           },
         ]}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <AppText variant="caption" color={palette.primary}>
-            OFFILITY
+        <Animated.View entering={FadeInDown.duration(380)} style={styles.topBar}>
+          <BrandMark
+            accessory={user ? <RoleIndicator role="booker" compact /> : undefined}
+          />
+          <Pressable
+            onPress={() => router.push('/(booker)/(tabs)/profile')}
+            style={[
+              styles.avatar,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+            hitSlop={8}>
+            <AppText variant="label" color={palette.ink}>
+              {firstName.slice(0, 1).toUpperCase()}
+            </AppText>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeInDown.delay(50).duration(380)}
+          style={styles.greetingBlock}>
+          <AppText variant="caption" color={palette.muted}>
+            {greeting}
           </AppText>
           <AppText variant="h1">Hey, {firstName}</AppText>
           <AppText variant="body" color={palette.muted}>
-            Find flexible workspaces nearby for your next meeting or focus day.
+            Find a flexible workspace nearby and get to work.
           </AppText>
           {apiError ? (
             <AppText variant="caption" color={palette.danger}>
               {apiError}
             </AppText>
           ) : null}
-        </View>
+        </Animated.View>
 
-        <Pressable
-          onPress={() => router.push('/(booker)/search')}
-          style={[
-            styles.searchBar,
-            shadow.soft,
-            { backgroundColor: palette.surface, borderColor: palette.border },
-          ]}>
-          <View style={[styles.searchIcon, { backgroundColor: palette.primarySoft }]}>
-            <Ionicons name="search" size={18} color={palette.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="bodyStrong">Search spaces</AppText>
-            <AppText variant="caption" color={palette.muted} numberOfLines={1}>
-              {searchFilters.location || 'Anywhere'} · {searchFilters.date} ·{' '}
-              {searchFilters.capacity || '1'}+ guests
-            </AppText>
-          </View>
-          <Ionicons name="options-outline" size={20} color={palette.muted} />
-        </Pressable>
+        <Animated.View entering={FadeInDown.delay(100).duration(380)}>
+          <Pressable
+            onPress={() => router.push('/(booker)/search')}
+            style={[
+              styles.searchBar,
+              shadow.soft,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+              },
+            ]}>
+            <Ionicons name="search" size={20} color={palette.primary} />
+            <View style={styles.searchCopy}>
+              <AppText variant="bodyStrong" numberOfLines={1}>
+                Search workspaces
+              </AppText>
+              <AppText variant="caption" color={palette.muted} numberOfLines={1}>
+                {searchSummary}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+          </Pressable>
+        </Animated.View>
 
         <View>
           <SectionHeader title="Browse by type" />
@@ -104,7 +143,10 @@ export default function ExploreScreen() {
                 key={cat.id}
                 style={[
                   styles.catChip,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                  },
                 ]}
                 onPress={() => {
                   setSearchFilters({ category: cat.id as SpaceCategory });
@@ -117,7 +159,9 @@ export default function ExploreScreen() {
                     color={palette.primary}
                   />
                 </View>
-                <AppText variant="label">{cat.label}</AppText>
+                <AppText variant="label" numberOfLines={1}>
+                  {cat.label}
+                </AppText>
               </Pressable>
             ))}
           </ScrollView>
@@ -125,7 +169,7 @@ export default function ExploreScreen() {
 
         <View style={{ gap: spacing.sm }}>
           <SectionHeader
-            title="Featured spaces"
+            title="Featured nearby"
             actionLabel="See all"
             onAction={() => {
               setSearchFilters({ category: 'all' });
@@ -134,7 +178,7 @@ export default function ExploreScreen() {
           />
           {featured.length === 0 ? (
             <AppText color={palette.muted}>
-              No spaces yet. Pull to refresh after the backend is ready.
+              No workspaces nearby yet. Check back soon.
             </AppText>
           ) : (
             featured.map((space) => (
@@ -162,38 +206,58 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.md,
   },
-  header: { gap: spacing.xs },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  greetingBlock: {
+    gap: 4,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     borderRadius: radius.lg,
-    padding: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
     borderWidth: 1,
   },
-  searchIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  searchCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+    paddingRight: spacing.xs,
   },
-  catRow: { gap: spacing.sm, paddingRight: spacing.md },
+  catRow: {
+    gap: spacing.sm,
+    paddingRight: spacing.md,
+    paddingTop: spacing.xs,
+  },
   catChip: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.lg,
+    borderRadius: radius.full,
     borderWidth: 1,
-    minWidth: 92,
   },
   catIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },

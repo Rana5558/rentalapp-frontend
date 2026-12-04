@@ -33,6 +33,8 @@ type AppContextValue = {
     role: UserRole;
     businessName?: string;
   }) => Promise<User>;
+  /** Switch Host ↔ User without logging out. Keeps tokens; refreshes session. */
+  switchRole: (role: UserRole) => Promise<User>;
   updateProfile: (patch: Partial<User>) => Promise<void>;
   logout: () => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -209,6 +211,56 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     return authUser;
   };
 
+  const switchRole = useCallback(
+    async (role: UserRole) => {
+      if (!user) {
+        throw new ApiError('Please log in to switch accounts', 401);
+      }
+      if (user.role === role) {
+        return user;
+      }
+      const allowed = user.roles?.length
+        ? user.roles.includes(role)
+        : true;
+      if (!allowed) {
+        throw new ApiError('You do not have access to that account type', 403);
+      }
+
+      setIsSyncing(true);
+      setApiError(null);
+      try {
+        const result = await marketplaceApi.switchRole(role);
+        const nextUser = result.user;
+        setUser(nextUser);
+        await persistUser(nextUser);
+        setFavorites(nextUser.favoriteSpaceIds ?? favorites);
+
+        const published = await marketplaceApi.listPublishedSpaces();
+        setSpaces(published);
+
+        if (nextUser.role === 'host') {
+          const mine = await marketplaceApi.listHostSpaces();
+          setHostSpaces(mine);
+        } else {
+          setHostSpaces([]);
+        }
+
+        const mineBookings = await marketplaceApi.listMyBookings();
+        setBookings(mineBookings);
+        setRefreshToken((n) => n + 1);
+        return nextUser;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          await clearSession();
+        }
+        throw error;
+      } finally {
+        setIsSyncing(false);
+      }
+    },
+    [user, favorites, clearSession],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       authMode: 'api',
@@ -229,6 +281,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         const result = await marketplaceApi.register(input);
         return afterAuth(result.user);
       },
+      switchRole,
       updateProfile: async (patch) => {
         const next = await marketplaceApi.updateProfile(patch);
         setUser(next);
@@ -283,6 +336,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       bookings,
       refreshAll,
       clearSession,
+      switchRole,
     ],
   );
 

@@ -29,6 +29,7 @@ export const DEMO_USERS: User[] = [
     email: 'alex@example.com',
     phone: '+1 555 0101',
     role: 'booker',
+    roles: ['booker', 'host'],
   },
   {
     id: 'user-host-1',
@@ -36,6 +37,7 @@ export const DEMO_USERS: User[] = [
     email: 'jordan@example.com',
     phone: '+1 555 0202',
     role: 'host',
+    roles: ['booker', 'host'],
     businessName: 'Harbor Workspace Co.',
   },
 ];
