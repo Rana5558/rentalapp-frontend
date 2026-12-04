@@ -1,56 +1,75 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { AppProviders, useApp } from '@/src/context/AppProviders';
+import { ThemeProvider, useTheme } from '@/src/context/ThemeProvider';
+import { ThemeFade } from '@/src/components/ThemeFade';
+import { LoadingState, Screen } from '@/src/components/ui';
+import { appFonts } from '@/src/theme/fonts';
+import { rootStackOptions } from '@/src/theme/navigation';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { ErrorBoundary } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  anchor: '(tabs)',
+  anchor: 'index',
 };
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+function RootNavigator() {
+  const { isHydrated } = useApp();
+  const { palette, mode, isReady: themeReady } = useTheme();
+  const [fontsLoaded] = useFonts(appFonts);
+  const ready = isHydrated && fontsLoaded && themeReady;
 
   useEffect(() => {
-    if (loaded) {
+    if (ready) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [ready]);
 
-  if (!loaded) {
-    return null;
+  if (!ready) {
+    return (
+      <Screen>
+        <LoadingState />
+      </Screen>
+    );
   }
 
-  return <RootLayoutNav />;
+  return (
+    <ThemeFade>
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          ...rootStackOptions,
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: palette.canvas },
+          headerTintColor: palette.ink,
+          headerTitleStyle: {
+            fontFamily: 'Poppins_600SemiBold',
+            color: palette.ink,
+          },
+          contentStyle: { backgroundColor: palette.canvas },
+        }}>
+        <Stack.Screen name="index" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="(booker)" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="(host)" options={{ headerShown: false, animation: 'fade' }} />
+      </Stack>
+    </ThemeFade>
+  );
 }
 
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
+    <ThemeProvider>
+      <AppProviders>
+        <RootNavigator />
+      </AppProviders>
     </ThemeProvider>
   );
 }
