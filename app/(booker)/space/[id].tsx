@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import React, { useLayoutEffect } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
 import { PhotoCarousel } from '@/src/components/PhotoCarousel';
 import {
   AppText,
@@ -19,14 +20,29 @@ import { formatPriceLabel } from '@/src/utils/pricing';
 
 const WIDTH = Dimensions.get('window').width;
 
+function paramValue(value: string | string[] | undefined) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value[0];
+  return undefined;
+}
+
 export default function SpaceDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useAppSafeInsets();
-  const { palette } = useTheme();
+  const { palette, shadow } = useTheme();
   const { getSpace, favorites, toggleFavorite, user } = useApp();
-  const space = id ? getSpace(id) : undefined;
+  const spaceId = paramValue(params.id);
+  const space = spaceId ? getSpace(spaceId) : undefined;
+
+  const openReviews = () => {
+    if (!spaceId) return;
+    router.push({
+      pathname: '/(booker)/reviews/[spaceId]',
+      params: { spaceId },
+    });
+  };
 
   const onToggleFavorite = () => {
     if (!space) return;
@@ -34,9 +50,7 @@ export default function SpaceDetailScreen() {
       router.push('/(auth)/login');
       return;
     }
-    void toggleFavorite(space.id).catch(() => {
-      /* error already surfaced via API; keep UI stable */
-    });
+    void toggleFavorite(space.id).catch(() => undefined);
   };
 
   useLayoutEffect(() => {
@@ -55,7 +69,7 @@ export default function SpaceDetailScreen() {
     });
   }, [navigation, space, favorites, user, palette, onToggleFavorite]);
 
-  if (!space) {
+  if (!space || !spaceId) {
     return (
       <Screen>
         <EmptyState
@@ -74,14 +88,7 @@ export default function SpaceDetailScreen() {
         <PhotoCarousel photos={space.photos} width={WIDTH} height={300} />
 
         <View style={styles.body}>
-          <View style={styles.row}>
-            <StatusBadge label={categoryLabel(space.category)} tone="primary" />
-            {space.rating > 0 ? (
-              <AppText variant="caption" color={palette.muted}>
-                ★ {space.rating.toFixed(1)} ({space.reviewCount} reviews)
-              </AppText>
-            ) : null}
-          </View>
+          <StatusBadge label={categoryLabel(space.category)} tone="primary" />
 
           <AppText variant="h1">{space.name}</AppText>
           <AppText color={palette.muted}>
@@ -105,6 +112,55 @@ export default function SpaceDetailScreen() {
             ) : null}
           </View>
 
+          <Pressable
+            onPress={openReviews}
+            style={[
+              styles.reviewsEntry,
+              shadow.soft,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+              },
+            ]}
+            accessibilityRole="button">
+            <View
+              style={[styles.reviewsIcon, { backgroundColor: palette.primarySoft }]}>
+              <Ionicons name="star" size={18} color={palette.primary} />
+            </View>
+            <View style={styles.reviewsCopy}>
+              <AppText variant="bodyStrong">Guest reviews</AppText>
+              <AppText variant="caption" color={palette.muted}>
+                {space.reviewCount > 0
+                  ? `★ ${space.rating.toFixed(1)} · ${space.reviewCount} ${
+                      space.reviewCount === 1 ? 'review' : 'reviews'
+                    } · Tap to read`
+                  : 'No reviews yet · Tap to open'}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+          </Pressable>
+
+          <AppText variant="h3">About</AppText>
+          <AppText color={palette.muted}>{space.description}</AppText>
+
+          <AppText variant="h3">Amenities</AppText>
+          <View style={styles.amenityGrid}>
+            {space.amenities.map((a) => (
+              <View
+                key={a}
+                style={[
+                  styles.amenityChip,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                  },
+                ]}>
+                <Ionicons name="checkmark-circle" size={16} color={palette.primary} />
+                <AppText variant="caption">{amenityLabel(a)}</AppText>
+              </View>
+            ))}
+          </View>
+
           {space.weeklyHours?.length ? (
             <>
               <AppText variant="h3">Hours</AppText>
@@ -112,7 +168,15 @@ export default function SpaceDetailScreen() {
                 {space.weeklyHours
                   .filter((d) => d.open)
                   .map((d) => {
-                    const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    const labels = [
+                      'Sun',
+                      'Mon',
+                      'Tue',
+                      'Wed',
+                      'Thu',
+                      'Fri',
+                      'Sat',
+                    ];
                     return `${labels[d.day]} ${d.openTime}–${d.closeTime}`;
                   })
                   .join(' · ') || 'No open days'}
@@ -126,24 +190,6 @@ export default function SpaceDetailScreen() {
               {space.blockedDates.length === 1 ? '' : 's'}
             </AppText>
           ) : null}
-
-          <AppText variant="h3">About</AppText>
-          <AppText color={palette.muted}>{space.description}</AppText>
-
-          <AppText variant="h3">Amenities</AppText>
-          <View style={styles.amenityGrid}>
-            {space.amenities.map((a) => (
-              <View
-                key={a}
-                style={[
-                  styles.amenityChip,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}>
-                <Ionicons name="checkmark-circle" size={16} color={palette.primary} />
-                <AppText variant="caption">{amenityLabel(a)}</AppText>
-              </View>
-            ))}
-          </View>
 
           {space.rules ? (
             <>
@@ -212,16 +258,34 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
     marginVertical: spacing.xs,
+  },
+  reviewsEntry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  reviewsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewsCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
   },
   meta: {
     flexDirection: 'row',

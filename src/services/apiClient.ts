@@ -25,25 +25,47 @@ export async function setAuthToken(token: string | null): Promise<void> {
   else await AsyncStorage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * Simple fetch wrapper — no AbortController timeouts.
+ * (RN/Expo often surfaces aborts as "Fetch request has been canceled".)
+ */
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit & { auth?: boolean },
 ): Promise<ApiSuccessResponse<T>> {
+  const { auth = true, headers: initHeaders, ...fetchInit } = init ?? {};
+
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    ...(init?.headers as Record<string, string> | undefined),
+    ...(initHeaders as Record<string, string> | undefined),
   };
 
-  if (init?.auth !== false) {
+  if (auth) {
     const token = await getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...fetchInit,
+      headers,
+    });
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error);
+    // Normalize noisy RN cancel/network wording for the UI.
+    if (/cancel|aborted|abort/i.test(raw)) {
+      throw new ApiError(
+        'Connection interrupted. Please try again.',
+        0,
+      );
+    }
+    throw new ApiError(
+      raw || 'Network request failed. Check API URL and backend.',
+      0,
+    );
+  }
 
   let body: unknown = null;
   try {

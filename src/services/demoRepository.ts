@@ -175,6 +175,7 @@ export const demoRepository = {
       const existing = spaces[idx];
       spaces[idx] = {
         ...existing,
+        propertyId: draft.propertyId || existing.propertyId,
         name: draft.name,
         category: draft.category,
         description: draft.description,
@@ -188,6 +189,8 @@ export const demoRepository = {
         status: draft.status,
         city: draft.city,
         address: draft.address,
+        latitude: draft.latitude ? Number(draft.latitude) : undefined,
+        longitude: draft.longitude ? Number(draft.longitude) : undefined,
         availableDays: draft.availableDays,
         openTime: draft.openTime,
         closeTime: draft.closeTime,
@@ -199,7 +202,7 @@ export const demoRepository = {
 
     const created: Space = {
       id: `space-${Date.now()}`,
-      propertyId: 'prop-1',
+      propertyId: draft.propertyId || 'prop-1',
       hostId: host.id,
       name: draft.name,
       category: draft.category,
@@ -220,6 +223,8 @@ export const demoRepository = {
       reviewCount: 0,
       city: draft.city,
       address: draft.address,
+      latitude: draft.latitude ? Number(draft.latitude) : undefined,
+      longitude: draft.longitude ? Number(draft.longitude) : undefined,
       availableDays: draft.availableDays,
       openTime: draft.openTime,
       closeTime: draft.closeTime,

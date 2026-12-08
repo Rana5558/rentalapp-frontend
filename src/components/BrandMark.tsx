@@ -9,7 +9,7 @@ const Image = ExpoImage as unknown as React.ComponentType<{
 }>;
 
 type BrandMarkProps = {
-  /** Compact header mark (logo + optional accessory under the wordmark area). */
+  /** Role badge under the wordmark — keep left-aligned with the brand. */
   accessory?: React.ReactNode;
   style?: ViewStyle;
   height?: number;
@@ -17,14 +17,20 @@ type BrandMarkProps = {
 
 /**
  * Flat Offility brand mark for light/soft backgrounds.
- * Uses the primary logo asset; keeps aspect ratio; no shadows/glow.
+ * Logo is nudged left to cancel asset padding so it lines up with Host/User badge.
  */
 export function BrandMark({ accessory, style, height = 28 }: BrandMarkProps) {
   return (
     <View style={[styles.wrap, style]}>
       <Image
         source={require('../../assets/images/offility-brand-mark.png')}
-        style={[styles.logo, { height, width: height * 4.2 }]}
+        style={[
+          styles.logo,
+          {
+            height,
+            width: height * 4.2,
+          },
+        ]}
         contentFit="contain"
       />
       {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
@@ -41,8 +47,11 @@ const styles = StyleSheet.create({
   },
   logo: {
     maxWidth: 140,
+    // Brand PNG has left transparent padding — pull visual mark flush left
+    // so it lines up with the Host/User Account badge below.
+    marginLeft: -10,
   },
   accessory: {
-    marginLeft: 2,
+    marginLeft: 0,
   },
 });

@@ -12,6 +12,7 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
 import type { BookingStatus } from '@/src/types/models';
 import { formatDisplayDate } from '@/src/utils/dates';
@@ -33,6 +34,7 @@ export default function HostBookingDetailScreen() {
   const { getBooking, getSpace, updateBookingStatus, refreshToken } = useApp();
   void refreshToken;
   const [busy, setBusy] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
   const booking = id ? getBooking(id) : undefined;
@@ -97,6 +99,16 @@ export default function HostBookingDetailScreen() {
           <Row label="Base" value={formatMoney(booking.basePrice)} />
           <Row label="Service fee" value={formatMoney(booking.serviceFee)} />
           <Row label="Total" value={formatMoney(booking.totalPrice)} strong />
+          <Row
+            label="Payment"
+            value={
+              booking.paymentStatus === 'paid'
+                ? 'Paid'
+                : booking.paymentStatus === 'refunded'
+                  ? 'Refunded'
+                  : 'Unpaid'
+            }
+          />
         </View>
 
         {booking.notes ? (
@@ -117,6 +129,32 @@ export default function HostBookingDetailScreen() {
           </AppText>
         ) : null}
 
+        <SecondaryButton
+          label={chatBusy ? 'Opening chat…' : 'Message guest'}
+          disabled={chatBusy || busy}
+          onPress={() => {
+            void (async () => {
+              setChatBusy(true);
+              setError(undefined);
+              try {
+                const conversation = await marketplaceApi.openConversation(
+                  booking.id,
+                );
+                router.push({
+                  pathname: '/(host)/chat/[id]',
+                  params: { id: conversation.id },
+                });
+              } catch (e) {
+                setError(
+                  e instanceof Error ? e.message : 'Could not open chat',
+                );
+              } finally {
+                setChatBusy(false);
+              }
+            })();
+          }}
+        />
+
         {booking.status === 'pending' ? (
           <View style={styles.actions}>
             <PrimaryButton
@@ -134,6 +172,16 @@ export default function HostBookingDetailScreen() {
               }}
             />
           </View>
+        ) : null}
+
+        {booking.status === 'confirmed' ? (
+          <PrimaryButton
+            label="Mark as completed"
+            loading={busy}
+            onPress={() => {
+              void setStatus('completed');
+            }}
+          />
         ) : null}
 
         <AppText variant="caption" color={palette.muted}>

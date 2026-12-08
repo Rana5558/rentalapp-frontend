@@ -33,10 +33,11 @@ export default function ConfirmationScreen() {
           <Ionicons name="checkmark-circle" size={56} color={palette.success} />
         </View>
         <AppText variant="h1" style={{ textAlign: 'center' }}>
-          Booking requested
+          Payment successful
         </AppText>
         <AppText color={palette.muted} style={{ textAlign: 'center' }}>
-          Your booking request was submitted. The host will accept or decline it shortly.
+          Your payment is done. The host will accept or decline your booking
+          request shortly.
         </AppText>
 
         {booking && space ? (
@@ -51,7 +52,11 @@ export default function ConfirmationScreen() {
               {formatDisplayDate(booking.date)} · {booking.startTime}–{booking.endTime}
             </AppText>
             <AppText variant="bodyStrong" color={palette.primary}>
-              {formatMoney(booking.totalPrice)} · {booking.status}
+              {formatMoney(booking.totalPrice)}
+            </AppText>
+            <AppText variant="caption" color={palette.muted}>
+              Payment: done
+              {booking.status === 'pending' ? ' · Waiting for host approval' : ` · ${booking.status}`}
             </AppText>
           </View>
         ) : null}

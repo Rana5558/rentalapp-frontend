@@ -51,8 +51,21 @@ export type Property = {
   state: string;
   country: string;
   postalCode: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
+  /** Workspaces linked to this property (host list). */
+  spaceCount?: number;
+};
+
+export type PropertyDraft = {
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  country: string;
+  postalCode: string;
+  latitude: string;
+  longitude: string;
 };
 
 /** Per-weekday open hours (0=Sun … 6=Sat). */
@@ -85,6 +98,10 @@ export type Space = {
   state?: string;
   country?: string;
   postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  /** Present when search ran with user GPS (meters). */
+  distanceMeters?: number;
   availableDays: number[]; // 0=Sun ... 6=Sat (derived from weeklyHours)
   openTime: string; // HH:mm fallback / first open day
   closeTime: string;
@@ -106,7 +123,15 @@ export type SearchFilters = {
   maxPrice?: number;
   amenities: AmenityId[];
   minRating?: number;
+  /** When true, prefer GPS nearby sort/filter. */
+  nearMe?: boolean;
+  userLatitude?: number;
+  userLongitude?: number;
+  /** Search radius in km when nearMe is on. */
+  radiusKm?: number;
 };
+
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
 
 export type Booking = {
   id: string;
@@ -123,6 +148,11 @@ export type Booking = {
   totalPrice: number;
   status: BookingStatus;
   notes?: string;
+  paymentStatus?: PaymentStatus;
+  paymentProvider?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paidAt?: string;
   createdAt: string;
 };
 
@@ -133,8 +163,59 @@ export type PaymentSummary = {
   currency: string;
 };
 
+export type Review = {
+  id: string;
+  spaceId: string;
+  bookingId: string;
+  bookerId: string;
+  bookerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+};
+
+export type Conversation = {
+  id: string;
+  participantIds: string[];
+  bookingId?: string;
+  spaceId?: string;
+  spaceName?: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  lastSenderId?: string;
+  unreadCount: number;
+  peerName: string;
+  peerAvatarUrl?: string;
+  createdAt: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+};
+
+export type AppNotification = {
+  id: string;
+  type: 'message' | 'booking' | 'system';
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  read: boolean;
+  createdAt: string;
+};
+
+export type NotificationPrefs = {
+  messages: boolean;
+  bookings: boolean;
+};
+
 export type SpaceDraft = {
   name: string;
+  /** Optional link to a host Property building / site. */
+  propertyId: string;
   category: SpaceCategory;
   description: string;
   address: string;
@@ -143,6 +224,8 @@ export type SpaceDraft = {
   country: string;
   postalCode: string;
   /** Text while editing so inputs can be cleared; parse on submit. */
+  latitude: string;
+  longitude: string;
   capacity: string;
   pricingType: PricingType;
   price: string;

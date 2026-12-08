@@ -1,17 +1,16 @@
 import React from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { type ViewStyle } from 'react-native';
 
 import { Screen } from '@/src/components/ui';
 
 /**
- * Screen wrapper with a short fade-in so route changes feel smooth.
+ * Screen wrapper. Kept lightweight (no enter/exit animation) so tab
+ * switches and back navigation stay snappy.
  */
 export function AnimatedScreen({
   children,
   style,
   gradient,
-  duration = 320,
 }: {
   children: React.ReactNode;
   style?: ViewStyle;
@@ -20,16 +19,7 @@ export function AnimatedScreen({
 }) {
   return (
     <Screen style={style} gradient={gradient}>
-      <Animated.View
-        entering={FadeIn.duration(duration)}
-        exiting={FadeOut.duration(180)}
-        style={styles.fill}>
-        {children}
-      </Animated.View>
+      {children}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-});

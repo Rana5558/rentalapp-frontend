@@ -5,17 +5,20 @@ import { Screen } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import type { SpaceDraft } from '@/src/types/models';
 import {
-  parsePositiveInt,
-  parsePositiveNumber,
+    parsePositiveInt,
+    parsePositiveNumber,
 } from '@/src/utils/numberInputs';
 import { estimatePhotoPayloadBytes } from '@/src/utils/photos';
 
-import { SpaceDraftForm, defaultSpaceDraft } from './_SpaceDraftForm';
+import {
+  SpaceDraftForm,
+  defaultSpaceDraft,
+} from '@/src/components/SpaceDraftForm';
 
 export default function NewSpaceScreen() {
   const router = useRouter();
   const { saveSpace } = useApp();
-  const [draft, setDraft] = useState<SpaceDraft>(defaultSpaceDraft);
+  const [draft, setDraft] = useState<SpaceDraft>(() => defaultSpaceDraft());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
@@ -23,7 +26,7 @@ export default function NewSpaceScreen() {
     setDraft((prev) => ({ ...prev, ...next }));
   };
 
-  const validate = () => {
+  const validate = (status: SpaceDraft['status']) => {
     if (!draft.name.trim()) {
       setError('Name is required');
       return false;
@@ -31,6 +34,21 @@ export default function NewSpaceScreen() {
     if (!draft.address.trim() || !draft.city.trim()) {
       setError('Address and city are required');
       return false;
+    }
+    if (status === 'published') {
+      const lat = Number(draft.latitude);
+      const lng = Number(draft.longitude);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        setError('Add GPS with Use GPS or Find address before publishing');
+        return false;
+      }
     }
     const capacity = parsePositiveInt(draft.capacity);
     if (capacity == null) {
@@ -56,7 +74,7 @@ export default function NewSpaceScreen() {
   };
 
   const persist = async (status: SpaceDraft['status']) => {
-    if (!validate()) return;
+    if (!validate(status)) return;
     setBusy(true);
     try {
       const space = await saveSpace({ ...draft, status });

@@ -26,10 +26,58 @@ export default function HostLayout() {
         options={{ headerShown: true, title: 'Edit space', headerShadowVisible: false }}
       />
       <Stack.Screen
+        name="spaces/[id]/reviews"
+        options={{
+          headerShown: true,
+          title: 'Guest reviews',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="properties/index"
+        options={{
+          headerShown: true,
+          title: 'Properties',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="properties/new"
+        options={{
+          headerShown: true,
+          title: 'New property',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="properties/[id]/edit"
+        options={{
+          headerShown: true,
+          title: 'Edit property',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
         name="booking-detail"
         options={{
           headerShown: true,
           title: 'Booking detail',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="chat/[id]"
+        options={{
+          headerShown: true,
+          title: 'Chat',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          headerShown: true,
+          title: 'Notifications',
           headerShadowVisible: false,
         }}
       />

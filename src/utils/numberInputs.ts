@@ -39,10 +39,25 @@ export function spaceDraftToApiNumbers(draft: {
   capacity: string;
   price: string;
   minimumDurationHours: string;
+  latitude?: string;
+  longitude?: string;
 }) {
+  const latitude = draft.latitude?.trim()
+    ? Number(draft.latitude)
+    : undefined;
+  const longitude = draft.longitude?.trim()
+    ? Number(draft.longitude)
+    : undefined;
+  const hasCoords =
+    latitude != null &&
+    longitude != null &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude);
+
   return {
     capacity: Number(draft.capacity),
     price: Number(draft.price),
     minimumDurationHours: Number(draft.minimumDurationHours),
+    ...(hasCoords ? { latitude, longitude } : {}),
   };
 }

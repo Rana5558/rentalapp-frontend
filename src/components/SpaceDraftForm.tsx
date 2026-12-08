@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 
 import { DatePickerField } from '@/src/components/DatePickerField';
+import { LocationPinSection } from '@/src/components/LocationPinSection';
 import { PhotoCarousel } from '@/src/components/PhotoCarousel';
 import { TimePickerField } from '@/src/components/TimePickerField';
 import {
@@ -25,11 +27,13 @@ import {
   CATEGORY_OPTIONS,
 } from '@/src/constants/amenities';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
 import type {
   AmenityId,
   DaySchedule,
   PricingType,
+  Property,
   SpaceCategory,
   SpaceDraft,
 } from '@/src/types/models';
@@ -57,6 +61,7 @@ export function defaultSpaceDraft(): SpaceDraft {
   const weeklyHours = defaultWeeklyHours();
   return {
     name: '',
+    propertyId: '',
     category: 'meeting',
     description: '',
     address: '',
@@ -64,6 +69,8 @@ export function defaultSpaceDraft(): SpaceDraft {
     state: '',
     country: 'India',
     postalCode: '',
+    latitude: '',
+    longitude: '',
     capacity: '8',
     pricingType: 'hourly',
     price: '2500',
@@ -79,6 +86,7 @@ export function defaultSpaceDraft(): SpaceDraft {
 
 export function spaceToDraft(space: {
   name: string;
+  propertyId?: string;
   category: SpaceCategory;
   description: string;
   address: string;
@@ -86,6 +94,8 @@ export function spaceToDraft(space: {
   state?: string;
   country?: string;
   postalCode?: string;
+  latitude?: number;
+  longitude?: number;
   capacity: number;
   pricingType: PricingType;
   price: number;
@@ -103,6 +113,7 @@ export function spaceToDraft(space: {
   const weeklyHours = normalizeWeeklyHours(space);
   return {
     name: space.name,
+    propertyId: space.propertyId ?? '',
     category: space.category,
     description: space.description,
     address: space.address,
@@ -110,6 +121,14 @@ export function spaceToDraft(space: {
     state: space.state ?? '',
     country: space.country || 'India',
     postalCode: space.postalCode ?? '',
+    latitude:
+      space.latitude != null && Number.isFinite(space.latitude)
+        ? String(space.latitude)
+        : '',
+    longitude:
+      space.longitude != null && Number.isFinite(space.longitude)
+        ? String(space.longitude)
+        : '',
     capacity: String(space.capacity ?? ''),
     pricingType: space.pricingType,
     price: String(space.price ?? ''),
@@ -142,9 +161,41 @@ export function SpaceDraftForm({
   onPublish,
   publishLabel = 'Publish',
 }: Props) {
+  const router = useRouter();
   const { palette } = useTheme();
   const [picking, setPicking] = useState(false);
   const [photoError, setPhotoError] = useState<string | undefined>();
+  const [properties, setProperties] = useState<Property[]>([]);
+
+  useEffect(() => {
+    void marketplaceApi
+      .listHostProperties()
+      .then(setProperties)
+      .catch(() => setProperties([]));
+  }, []);
+
+  const applyProperty = (property: Property | null) => {
+    if (!property) {
+      onChange({ propertyId: '' });
+      return;
+    }
+    onChange({
+      propertyId: property.id,
+      address: property.address,
+      city: property.city,
+      state: property.state ?? '',
+      country: property.country || 'India',
+      postalCode: property.postalCode ?? '',
+      latitude:
+        property.latitude != null && Number.isFinite(property.latitude)
+          ? String(property.latitude)
+          : draft.latitude,
+      longitude:
+        property.longitude != null && Number.isFinite(property.longitude)
+          ? String(property.longitude)
+          : draft.longitude,
+    });
+  };
 
   const toggleAmenity = (id: AmenityId) => {
     const amenities = draft.amenities.includes(id)
@@ -268,6 +319,61 @@ export function SpaceDraftForm({
         })}
       </View>
 
+      <AppText variant="h3">Property</AppText>
+      <AppText variant="caption" color={palette.muted}>
+        Link this workspace to a building/site. Selecting one fills the location
+        fields below.
+      </AppText>
+      <View style={styles.chips}>
+        <Pressable
+          onPress={() => applyProperty(null)}
+          style={[
+            styles.chip,
+            {
+              backgroundColor: !draft.propertyId
+                ? palette.primarySoft
+                : palette.surface,
+              borderColor: !draft.propertyId
+                ? palette.primary
+                : palette.border,
+            },
+          ]}>
+          <AppText
+            variant="label"
+            color={!draft.propertyId ? palette.primary : palette.muted}>
+            None
+          </AppText>
+        </Pressable>
+        {properties.map((property) => {
+          const active = draft.propertyId === property.id;
+          return (
+            <Pressable
+              key={property.id}
+              onPress={() => applyProperty(property)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active
+                    ? palette.primarySoft
+                    : palette.surface,
+                  borderColor: active ? palette.primary : palette.border,
+                },
+              ]}>
+              <AppText
+                variant="label"
+                color={active ? palette.primary : palette.muted}>
+                {property.name}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+      <SecondaryButton
+        label="Manage properties"
+        onPress={() => router.push('/(host)/properties' as never)}
+        disabled={busy}
+      />
+
       <AppText variant="h3">Location</AppText>
       <TextField
         label="Address"
@@ -299,6 +405,22 @@ export function SpaceDraftForm({
         label="Country"
         value={draft.country}
         onChangeText={(country) => onChange({ country })}
+      />
+
+      <LocationPinSection
+        title="Pin on GPS"
+        required
+        values={{
+          address: draft.address,
+          city: draft.city,
+          state: draft.state,
+          country: draft.country,
+          postalCode: draft.postalCode,
+          latitude: draft.latitude,
+          longitude: draft.longitude,
+        }}
+        onChange={onChange}
+        disabled={busy}
       />
 
       <AppText variant="h3">Capacity & pricing</AppText>

@@ -85,13 +85,13 @@ export function AccountSwitcherSheet({
 
     try {
       await switchRole(role);
-      onClose();
       setSwitchingTo(null);
+      onClose();
       router.replace(homeRouteForRole(role));
       showNotice({
         title: 'Switched',
         message: `Now in ${roleAccountLabel(role)}.`,
-        autoDismissMs: 2200,
+        autoDismissMs: 1800,
         badge: roleAccountLabel(role),
       });
     } catch (e) {
@@ -102,6 +102,7 @@ export function AccountSwitcherSheet({
             ? e.message
             : 'Could not switch accounts. Please try again.';
       setError(message);
+    } finally {
       setSwitchingTo(null);
     }
   };
@@ -141,19 +142,19 @@ export function AccountSwitcherSheet({
 
           <View style={styles.options}>
             {ACCOUNT_OPTIONS.map((option) => {
-              const isActive = option.role === activeRole;
+              const isActive = option.role === activeRole && !busy;
               const isLoading = switchingTo === option.role;
               return (
                 <Pressable
                   key={option.role}
-                  disabled={isActive || busy}
+                  disabled={option.role === activeRole || busy}
                   onPress={() => {
                     void onSwitch(option.role);
                   }}
                   accessibilityRole="button"
                   accessibilityState={{
-                    disabled: isActive || busy,
-                    selected: isActive,
+                    disabled: option.role === activeRole || busy,
+                    selected: option.role === activeRole,
                   }}
                   style={({ pressed }) => [
                     styles.card,
@@ -162,9 +163,9 @@ export function AccountSwitcherSheet({
                         ? palette.primarySoft
                         : palette.canvas,
                       borderColor: isActive ? palette.primary : palette.border,
-                      opacity: !isActive && busy && !isLoading ? 0.55 : 1,
+                      opacity: busy && !isLoading ? 0.55 : 1,
                     },
-                    pressed && !isActive && !busy && { opacity: 0.92 },
+                    pressed && !busy && option.role !== activeRole && { opacity: 0.92 },
                   ]}>
                   <View
                     style={[
@@ -191,7 +192,7 @@ export function AccountSwitcherSheet({
 
                   {isLoading ? (
                     <ActivityIndicator color={palette.primary} />
-                  ) : isActive ? (
+                  ) : option.role === activeRole ? (
                     <StatusBadge label="Active" tone="primary" />
                   ) : (
                     <View

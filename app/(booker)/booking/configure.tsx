@@ -33,7 +33,13 @@ import {
 } from '@/src/utils/schedule';
 
 export default function ConfigureBookingScreen() {
-  const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
+  const params = useLocalSearchParams<{ spaceId: string }>();
+  const spaceId =
+    typeof params.spaceId === 'string'
+      ? params.spaceId
+      : Array.isArray(params.spaceId)
+        ? params.spaceId[0]
+        : undefined;
   const router = useRouter();
   const { palette, shadow } = useTheme();
   const { getSpace, searchFilters, user } = useApp();

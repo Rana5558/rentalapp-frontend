@@ -1,18 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+
+const Image = ExpoImage as unknown as React.ComponentType<{
+  source: { uri: string } | number;
+  style?: object;
+  contentFit?: 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
+}>;
 
 import { BrandMark } from '@/src/components/BrandMark';
+import { NotificationBellButton } from '@/src/components/notifications/NotificationBellButton';
 import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
-  AppText,
-  PrimaryButton,
-  Screen,
-  SecondaryButton,
-  SectionHeader,
-  StatusBadge,
+    AppText,
+    PrimaryButton,
+    Screen,
+    SecondaryButton,
+    SectionHeader,
+    StatusBadge,
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
@@ -31,6 +38,7 @@ export default function HostDashboardScreen() {
   const router = useRouter();
   const insets = useAppSafeInsets();
   const { palette, shadow } = useTheme();
+  // Host home — keep this screen free of enter animations for snappy tabs.
   const {
     user,
     getHostSpaces,
@@ -59,34 +67,57 @@ export default function HostDashboardScreen() {
   const greeting = greetingForHour(new Date().getHours());
 
   return (
-    <Screen>
+    <Screen safeTop>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: palette.canvas,
+            borderBottomColor: palette.border,
+          },
+        ]}>
+        <View style={styles.topBar}>
+          <BrandMark
+            accessory={<RoleIndicator role="host" compact />}
+            style={styles.brand}
+          />
+          <View style={styles.topActions}>
+            <NotificationBellButton
+              rolePath="host"
+              enabled={Boolean(user)}
+            />
+            <Pressable
+              onPress={() => router.push('/(host)/(tabs)/profile')}
+              style={[
+                styles.avatar,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+              hitSlop={8}>
+              {user?.avatarUrl ? (
+                <Image
+                  source={{ uri: user.avatarUrl }}
+                  style={styles.avatarImage}
+                  contentFit="cover"
+                />
+              ) : (
+                <AppText variant="label" color={palette.ink}>
+                  {firstName.slice(0, 1).toUpperCase()}
+                </AppText>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + spacing.md,
-            paddingBottom: spacing.xl,
+            paddingBottom: insets.bottom + 88,
           },
         ]}
         showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(380)} style={styles.topBar}>
-          <BrandMark accessory={<RoleIndicator role="host" compact />} />
-          <Pressable
-            onPress={() => router.push('/(host)/(tabs)/profile')}
-            style={[
-              styles.avatar,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-            hitSlop={8}>
-            <AppText variant="label" color={palette.ink}>
-              {firstName.slice(0, 1).toUpperCase()}
-            </AppText>
-          </Pressable>
-        </Animated.View>
-
-        <Animated.View
-          entering={FadeInDown.delay(50).duration(380)}
-          style={styles.greetingBlock}>
+        <View style={styles.greetingBlock}>
           <AppText variant="caption" color={palette.muted}>
             {greeting}
           </AppText>
@@ -96,14 +127,14 @@ export default function HostDashboardScreen() {
           <AppText variant="body" color={palette.muted}>
             Review requests and keep your workspaces ready.
           </AppText>
-          {apiError ? (
+          {apiError && !/cancel|aborted|timed out/i.test(apiError) ? (
             <AppText variant="caption" color={palette.danger}>
               {apiError}
             </AppText>
           ) : null}
-        </Animated.View>
+        </View>
 
-        <Animated.View entering={FadeInDown.delay(90).duration(380)} style={styles.stats}>
+        <View style={styles.stats}>
           <StatCard
             icon="business-outline"
             label="Published"
@@ -122,12 +153,16 @@ export default function HostDashboardScreen() {
             value={String(confirmed.length)}
             onPress={() => router.push('/(host)/(tabs)/bookings')}
           />
-        </Animated.View>
+        </View>
 
         <View style={styles.actions}>
           <PrimaryButton
             label="Add new space"
             onPress={() => router.push('/(host)/spaces/new')}
+          />
+          <SecondaryButton
+            label="Manage properties"
+            onPress={() => router.push('/(host)/properties' as never)}
           />
           <SecondaryButton
             label="Manage bookings"
@@ -247,15 +282,31 @@ function StatCard({
 }
 
 const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
   content: {
     paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
   },
   topBar: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    minHeight: 40,
+    gap: spacing.md,
+  },
+  brand: {
+    flexShrink: 1,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: 2,
+    flexShrink: 0,
   },
   avatar: {
     width: 36,
@@ -264,6 +315,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 36,
+    height: 36,
   },
   greetingBlock: {
     gap: 4,

@@ -1,8 +1,8 @@
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+
 import { AnimatedScreen } from '@/src/components/AnimatedScreen';
 import {
   AppText,
@@ -26,17 +26,17 @@ export default function WelcomeScreen() {
   const insets = useAppSafeInsets();
   const { user, isHydrated } = useApp();
   const { palette } = useTheme();
+  // Prevent remount / user sync from yanking people back to home mid-flow.
+  const didRedirect = useRef(false);
 
   useEffect(() => {
-    if (!isHydrated || !user) return;
-    const timer = setTimeout(() => {
-      if (user.role === 'host') {
-        router.replace('/(host)/(tabs)/dashboard');
-      } else {
-        router.replace('/(booker)/(tabs)/explore');
-      }
-    }, 80);
-    return () => clearTimeout(timer);
+    if (!isHydrated || !user || didRedirect.current) return;
+    didRedirect.current = true;
+    if (user.role === 'host') {
+      router.replace('/(host)/(tabs)/dashboard');
+    } else {
+      router.replace('/(booker)/(tabs)/explore');
+    }
   }, [isHydrated, user, router]);
 
   if (user) {
@@ -58,7 +58,7 @@ export default function WelcomeScreen() {
             backgroundColor: palette.canvas,
           },
         ]}>
-        <Animated.View entering={FadeInDown.duration(700)} style={styles.heroBlock}>
+        <View style={styles.heroBlock}>
           <Image
             source={require('../assets/images/offility-brand-mark.png')}
             style={styles.logo}
@@ -71,11 +71,9 @@ export default function WelcomeScreen() {
           <AppText variant="body" color={palette.muted} style={styles.sub}>
             Discover and book flexible workspaces nearby — or list yours and go live.
           </AppText>
-        </Animated.View>
+        </View>
 
-        <Animated.View
-          entering={FadeInUp.delay(160).duration(650)}
-          style={styles.actions}>
+        <View style={styles.actions}>
           <PrimaryButton
             label="Log in"
             onPress={() => router.push('/(auth)/login')}
@@ -84,7 +82,7 @@ export default function WelcomeScreen() {
             label="Create account"
             onPress={() => router.push('/(auth)/register')}
           />
-        </Animated.View>
+        </View>
       </View>
     </AnimatedScreen>
   );

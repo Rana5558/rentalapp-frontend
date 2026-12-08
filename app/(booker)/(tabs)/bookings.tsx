@@ -10,6 +10,8 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
+import { TAB_SCROLL_BOTTOM_GAP } from '@/src/theme/tabs';
 import { radius, spacing } from '@/src/theme/tokens';
 import type { Booking, BookingStatus } from '@/src/types/models';
 import { formatDisplayDate } from '@/src/utils/dates';
@@ -40,6 +42,7 @@ function statusTone(
 
 export default function BookerBookingsScreen() {
   const router = useRouter();
+  const insets = useAppSafeInsets();
   const { palette } = useTheme();
   const { getBookerBookings, getSpace, refreshToken } = useApp();
   const [tab, setTab] = useState<TabKey>('upcoming');
@@ -81,7 +84,7 @@ export default function BookerBookingsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: spacing.xl },
+          { paddingBottom: insets.bottom + TAB_SCROLL_BOTTOM_GAP },
           bookings.length === 0 && styles.centered,
         ]}>
         {bookings.length === 0 ? (

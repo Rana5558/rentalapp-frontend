@@ -3,19 +3,20 @@ import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo } from 'react';
 import {
-  ActivityIndicator,
-  Dimensions,
-  Pressable,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-  type ViewStyle,
+    ActivityIndicator,
+    Dimensions,
+    Pressable,
+    StyleSheet,
+    Switch,
+    Text,
+    TextInput,
+    View,
+    type TextInputProps,
+    type ViewStyle,
 } from 'react-native';
 
 import { useTheme } from '@/src/context/ThemeProvider';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
 import { fonts, radius, spacing, typography } from '@/src/theme/tokens';
 
 /** React 19 + expo-image class component typing workaround */
@@ -32,24 +33,37 @@ export function Screen({
   children,
   style,
   gradient,
+  safeTop = false,
 }: {
   children: React.ReactNode;
   style?: ViewStyle;
   gradient?: boolean;
+  /** Non-scrolling top inset so content never slides under the status bar. */
+  safeTop?: boolean;
 }) {
   const { palette } = useTheme();
+  const insets = useAppSafeInsets();
+  const padTop = safeTop ? insets.top : 0;
+
   if (gradient) {
     return (
       <LinearGradient
         colors={[palette.heroTop, palette.heroMid, palette.heroBottom]}
         locations={[0, 0.45, 1]}
-        style={[{ flex: 1, backgroundColor: palette.canvas }, style]}>
+        style={[
+          { flex: 1, backgroundColor: palette.canvas, paddingTop: padTop },
+          style,
+        ]}>
         {children}
       </LinearGradient>
     );
   }
   return (
-    <View style={[{ flex: 1, backgroundColor: palette.canvas }, style]}>
+    <View
+      style={[
+        { flex: 1, backgroundColor: palette.canvas, paddingTop: padTop },
+        style,
+      ]}>
       {children}
     </View>
   );
@@ -239,7 +253,7 @@ export function EmptyState({
 export function LoadingState() {
   const { palette } = useTheme();
   return (
-    <View style={styles.empty}>
+    <View style={styles.loading} accessibilityLabel="Loading">
       <ActivityIndicator color={palette.primary} size="large" />
       <AppText color={palette.muted}>Loading…</AppText>
     </View>
@@ -290,8 +304,10 @@ export function SpaceCard({
   priceLabel,
   capacity,
   rating,
+  reviewCount = 0,
   image,
   favorite,
+  distance,
   onPress,
   onToggleFavorite,
 }: {
@@ -301,8 +317,10 @@ export function SpaceCard({
   priceLabel: string;
   capacity: number;
   rating: number;
+  reviewCount?: number;
   image: string;
   favorite?: boolean;
+  distance?: string;
   onPress: () => void;
   onToggleFavorite?: () => void;
 }) {
@@ -335,10 +353,16 @@ export function SpaceCard({
         <LinearGradient
           colors={[
             'transparent',
-            mode === 'dark' ? 'rgba(7,9,15,0.85)' : 'rgba(16,24,40,0.55)',
+            mode === 'dark' ? 'rgba(7,9,15,0.9)' : 'rgba(16,24,40,0.72)',
           ]}
           style={styles.cardImageFade}
         />
+        {/* Title on the photo so it stays readable even near the tab bar */}
+        <View style={styles.cardImageTitle} pointerEvents="none">
+          <AppText variant="h3" numberOfLines={2} style={styles.cardImageTitleText}>
+            {name}
+          </AppText>
+        </View>
         {onToggleFavorite ? (
           <Pressable onPress={onToggleFavorite} style={styles.favBtn} hitSlop={8}>
             <Ionicons
@@ -350,18 +374,21 @@ export function SpaceCard({
         ) : null}
       </View>
       <View style={styles.cardBody}>
-        <AppText variant="h3" numberOfLines={1}>
-          {name}
-        </AppText>
         <AppText variant="caption" color={palette.muted} numberOfLines={1}>
           {city} · {category}
+          {distance ? ` · ${distance}` : ''}
         </AppText>
         <View style={styles.cardMeta}>
           <AppText variant="bodyStrong" color={palette.primary}>
             {priceLabel}
           </AppText>
           <AppText variant="caption" color={palette.muted}>
-            {capacity} people{rating > 0 ? ` · ★ ${rating.toFixed(1)}` : ''}
+            {capacity} people
+            {rating > 0
+              ? ` · ★ ${rating.toFixed(1)}${
+                  reviewCount > 0 ? ` (${reviewCount})` : ''
+                }`
+              : ''}
           </AppText>
         </View>
       </View>
@@ -517,6 +544,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.xl,
   },
+  /** Full-screen centered spinner (must fill parent Screen). */
+  loading: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    padding: spacing.xl,
+  },
   emptyIcon: {
     width: 56,
     height: 56,
@@ -548,7 +584,19 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 72,
+    height: 96,
+  },
+  cardImageTitle: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.sm,
+  },
+  cardImageTitleText: {
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   favBtn: {
     position: 'absolute',

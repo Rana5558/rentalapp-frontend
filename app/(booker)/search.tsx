@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DatePickerField } from '@/src/components/DatePickerField';
 import { TimePickerField } from '@/src/components/TimePickerField';
 import {
@@ -19,8 +19,10 @@ import {
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
 import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
-import { spacing } from '@/src/theme/tokens';
+import { useUserLocation } from '@/src/hooks/useUserLocation';
+import { radius, spacing } from '@/src/theme/tokens';
 import type { AmenityId, SpaceCategory } from '@/src/types/models';
+import { formatDistance } from '@/src/utils/geo';
 import { formatPriceLabel, parseTimeToMinutes } from '@/src/utils/pricing';
 import { autoEndTime, ensureEndAfterStart } from '@/src/utils/schedule';
 import { spaceCoverPhoto } from '@/src/utils/photos';
@@ -43,6 +45,8 @@ export default function SearchScreen() {
     toggleFavorite,
     refreshToken,
   } = useApp();
+  const { requestAndLocate, loading: locating, error: locationError } =
+    useUserLocation();
 
   const results = useMemo(() => {
     void refreshToken;
@@ -80,6 +84,25 @@ export default function SearchScreen() {
     });
   };
 
+  const enableNearMe = async () => {
+    const coords = await requestAndLocate();
+    if (!coords) return;
+    setSearchFilters({
+      nearMe: true,
+      userLatitude: coords.latitude,
+      userLongitude: coords.longitude,
+      location: '',
+    });
+  };
+
+  const clearNearMe = () => {
+    setSearchFilters({
+      nearMe: false,
+      userLatitude: undefined,
+      userLongitude: undefined,
+    });
+  };
+
   return (
     <Screen>
       <ScrollView
@@ -93,9 +116,56 @@ export default function SearchScreen() {
           <TextField
             label="Location"
             value={searchFilters.location}
-            onChangeText={(location) => setSearchFilters({ location })}
+            onChangeText={(location) =>
+              setSearchFilters({ location, nearMe: false })
+            }
             placeholder="City or neighborhood"
+            editable={!searchFilters.nearMe}
           />
+
+          <View style={styles.nearRow}>
+            <Pressable
+              onPress={() => {
+                void enableNearMe();
+              }}
+              disabled={locating}
+              style={[
+                styles.nearBtn,
+                {
+                  backgroundColor: searchFilters.nearMe
+                    ? palette.primarySoft
+                    : palette.surface,
+                  borderColor: searchFilters.nearMe
+                    ? palette.primary
+                    : palette.border,
+                },
+              ]}>
+              <AppText
+                variant="label"
+                color={searchFilters.nearMe ? palette.primary : palette.ink}>
+                {locating
+                  ? 'Getting GPS…'
+                  : searchFilters.nearMe
+                    ? 'GPS on · nearest first'
+                    : 'Use my location'}
+              </AppText>
+            </Pressable>
+            {searchFilters.nearMe ? (
+              <Pressable onPress={clearNearMe} hitSlop={8}>
+                <AppText color={palette.primary}>Clear</AppText>
+              </Pressable>
+            ) : null}
+          </View>
+          {locationError ? (
+            <AppText variant="caption" color={palette.danger}>
+              {locationError}
+            </AppText>
+          ) : searchFilters.nearMe ? (
+            <AppText variant="caption" color={palette.muted}>
+              Results are sorted by distance from your GPS. No map is used.
+            </AppText>
+          ) : null}
+
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <DatePickerField
@@ -199,6 +269,7 @@ export default function SearchScreen() {
 
         <AppText variant="h3">
           {results.length} {results.length === 1 ? 'space' : 'spaces'} found
+          {searchFilters.nearMe ? ' · by distance' : ''}
         </AppText>
 
         {results.length === 0 ? (
@@ -207,7 +278,14 @@ export default function SearchScreen() {
             subtitle="Try another city, date, or clear some filters."
             actionLabel="Clear filters"
             onAction={() =>
-              setSearchFilters({ category: 'all', amenities: [], location: '' })
+              setSearchFilters({
+                category: 'all',
+                amenities: [],
+                location: '',
+                nearMe: false,
+                userLatitude: undefined,
+                userLongitude: undefined,
+              })
             }
           />
         ) : (
@@ -220,8 +298,14 @@ export default function SearchScreen() {
               priceLabel={formatPriceLabel(space.price, space.pricingType)}
               capacity={space.capacity}
               rating={space.rating}
+              reviewCount={space.reviewCount}
               image={spaceCoverPhoto(space.photos)}
               favorite={favorites.includes(space.id)}
+              distance={
+                space.distanceMeters != null
+                  ? formatDistance(space.distanceMeters)
+                  : undefined
+              }
               onToggleFavorite={() => onToggleFavorite(space.id)}
               onPress={() => router.push(`/(booker)/space/${space.id}`)}
             />
@@ -239,6 +323,17 @@ const styles = StyleSheet.create({
   },
   filters: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
+  nearRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  nearBtn: {
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   block: { gap: spacing.sm },
   chips: { gap: spacing.sm, paddingRight: spacing.md },
 });

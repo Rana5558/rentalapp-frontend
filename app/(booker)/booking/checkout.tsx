@@ -3,6 +3,11 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
+  RazorpayCheckout,
+  type RazorpayCheckoutOrder,
+  type RazorpaySuccessPayload,
+} from '@/src/components/payments/RazorpayCheckout';
+import {
   AppText,
   EmptyState,
   PrimaryButton,
@@ -10,6 +15,7 @@ import {
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
 import { formatDisplayDate } from '@/src/utils/dates';
 import {
@@ -28,9 +34,13 @@ export default function CheckoutScreen() {
   }>();
   const router = useRouter();
   const { palette, shadow } = useTheme();
-  const { getSpace, createBooking, user } = useApp();
+  const { getSpace, registerBooking, user } = useApp();
   const [busy, setBusy] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [checkoutOrder, setCheckoutOrder] = useState<RazorpayCheckoutOrder | null>(
+    null,
+  );
 
   const space = params.spaceId ? getSpace(params.spaceId) : undefined;
   const duration = calcDurationHours(params.startTime ?? '', params.endTime ?? '');
@@ -52,30 +62,87 @@ export default function CheckoutScreen() {
     );
   }
 
-  const confirmBooking = async () => {
+  const finishPaidBooking = async (payload: RazorpaySuccessPayload) => {
+    setPayBusy(true);
+    setError(undefined);
+    try {
+      const booking = await marketplaceApi.verifyRazorpayPayment(payload);
+      registerBooking(booking);
+      setCheckoutOrder(null);
+      router.replace({
+        pathname: '/(booker)/booking/confirmation',
+        params: { id: booking.id },
+      });
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Could not verify payment';
+      setError(message);
+    } finally {
+      setPayBusy(false);
+      setBusy(false);
+    }
+  };
+
+  const startPayment = async () => {
+    if (busy || payBusy) return;
     if (!user) {
-      setError('Please log in to confirm your booking');
+      setError('Please log in to pay for your booking');
       router.push('/(auth)/login');
+      return;
+    }
+    if (user.role !== 'booker') {
+      setError('Switch to User Account to complete payment');
       return;
     }
     setBusy(true);
     setError(undefined);
     try {
-      const booking = await createBooking({
+      const order = await marketplaceApi.createRazorpayOrder({
         spaceId: space.id,
         date: params.date,
         startTime: params.startTime,
         endTime: params.endTime,
         notes: params.notes || undefined,
       });
-      router.replace({
-        pathname: '/(booker)/booking/confirmation',
-        params: { id: booking.id },
+      setCheckoutOrder({
+        orderId: order.orderId,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: order.keyId,
+        mock: order.mock,
+        summary: {
+          spaceName: order.summary.spaceName,
+          totalPrice: order.summary.totalPrice,
+        },
+        prefill: order.prefill,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create booking');
+      const message =
+        e instanceof Error ? e.message : 'Could not start payment';
+      setError(
+        /cancel|aborted/i.test(message)
+          ? 'Connection interrupted. Please try again.'
+          : message,
+      );
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleMockSuccess = async () => {
+    if (!checkoutOrder) return;
+    setPayBusy(true);
+    setError(undefined);
+    try {
+      const payload = await marketplaceApi.mockCompleteRazorpay(
+        checkoutOrder.orderId,
+      );
+      await finishPaidBooking(payload);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Mock payment failed';
+      setError(message);
+      setPayBusy(false);
     }
   };
 
@@ -84,8 +151,7 @@ export default function CheckoutScreen() {
       <View style={styles.content}>
         <AppText variant="h1">Checkout</AppText>
         <AppText color={palette.muted}>
-          Review your details and submit a booking request. The host will confirm your
-          reservation.
+          Complete payment, then we send your booking request to the host.
         </AppText>
 
         <View
@@ -111,6 +177,23 @@ export default function CheckoutScreen() {
           <Row label="Total" value={formatMoney(summary.totalPrice)} strong />
         </View>
 
+        <View
+          style={[
+            styles.modePill,
+            {
+              backgroundColor: palette.primarySoft,
+              borderColor: palette.primary,
+            },
+          ]}>
+          <AppText variant="caption" color={palette.primary}>
+            {checkoutOrder
+              ? checkoutOrder.mock
+                ? 'Local mock payment — no Razorpay keys configured'
+                : 'Razorpay checkout — use a test card in the payment sheet'
+              : 'Tap Pay to open checkout (mock if keys are missing)'}
+          </AppText>
+        </View>
+
         {error ? (
           <AppText variant="caption" color={palette.danger}>
             {error}
@@ -118,13 +201,33 @@ export default function CheckoutScreen() {
         ) : null}
 
         <PrimaryButton
-          label="Confirm booking"
+          label={`Pay ${formatMoney(summary.totalPrice)}`}
           onPress={() => {
-            void confirmBooking();
+            void startPayment();
           }}
           loading={busy}
         />
       </View>
+
+      <RazorpayCheckout
+        visible={!!checkoutOrder}
+        order={checkoutOrder}
+        busy={payBusy}
+        onClose={() => {
+          if (payBusy) return;
+          setCheckoutOrder(null);
+        }}
+        onMockSuccess={() => {
+          void handleMockSuccess();
+        }}
+        onRazorpaySuccess={(payload) => {
+          void finishPaidBooking(payload);
+        }}
+        onError={(message) => {
+          setError(message);
+          setCheckoutOrder(null);
+        }}
+      />
     </Screen>
   );
 }
@@ -170,5 +273,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  modePill: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
 });

@@ -1,8 +1,12 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { EmptyState, Screen } from '@/src/components/ui';
+import {
+  SpaceDraftForm,
+  spaceToDraft,
+} from '@/src/components/SpaceDraftForm';
+import { AppText, EmptyState, Screen } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
 import type { SpaceDraft } from '@/src/types/models';
@@ -12,14 +16,34 @@ import {
 } from '@/src/utils/numberInputs';
 import { estimatePhotoPayloadBytes } from '@/src/utils/photos';
 
-import { SpaceDraftForm, spaceToDraft } from '../_SpaceDraftForm';
-
 export default function EditSpaceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const { palette } = useTheme();
   const { getSpace, saveSpace, refreshAll, isSyncing, refreshToken } = useApp();
   const existing = id ? getSpace(id) : undefined;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () =>
+        id ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/(host)/spaces/[id]/reviews',
+                params: { id },
+              })
+            }
+            hitSlop={12}
+            style={{ paddingHorizontal: 4 }}>
+            <AppText variant="bodyStrong" color={palette.primary}>
+              Reviews
+            </AppText>
+          </Pressable>
+        ) : null,
+    });
+  }, [navigation, id, router, palette.primary]);
 
   const [draft, setDraft] = useState<SpaceDraft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +85,7 @@ export default function EditSpaceScreen() {
     setDraft((prev) => (prev ? { ...prev, ...next } : prev));
   };
 
-  const validate = () => {
+  const validate = (status: SpaceDraft['status']) => {
     if (!draft.name.trim()) {
       setError('Name is required');
       return false;
@@ -69,6 +93,21 @@ export default function EditSpaceScreen() {
     if (!draft.address.trim() || !draft.city.trim()) {
       setError('Address and city are required');
       return false;
+    }
+    if (status === 'published') {
+      const lat = Number(draft.latitude);
+      const lng = Number(draft.longitude);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        setError('Add GPS with Use GPS or Find address before publishing');
+        return false;
+      }
     }
     const capacity = parsePositiveInt(draft.capacity);
     if (capacity == null) {
@@ -94,7 +133,7 @@ export default function EditSpaceScreen() {
   };
 
   const persist = async (status: SpaceDraft['status']) => {
-    if (!validate()) return;
+    if (!validate(status)) return;
     setBusy(true);
     try {
       await saveSpace({ ...draft, status }, existing.id);

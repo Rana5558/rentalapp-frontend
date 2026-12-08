@@ -1,14 +1,14 @@
 /** Soft cross-fade between major app areas (welcome / auth / booker / host). */
 export const rootStackOptions = {
   animation: 'fade' as const,
-  animationDuration: 280,
+  animationDuration: 180,
   gestureEnabled: true,
 };
 
 /** Standard push/pop inside a flow (search → detail → checkout). */
 export const flowStackOptions = {
   animation: 'slide_from_right' as const,
-  animationDuration: 320,
+  animationDuration: 220,
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
 };
@@ -16,6 +16,6 @@ export const flowStackOptions = {
 /** Auth screens — gentle rise. */
 export const authStackOptions = {
   animation: 'fade_from_bottom' as const,
-  animationDuration: 300,
+  animationDuration: 200,
   gestureEnabled: true,
 };

@@ -1,10 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountSwitcherSheet } from '@/src/components/AccountSwitcherSheet';
+import { ProfileAvatar } from '@/src/components/ProfileAvatar';
 import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
@@ -15,15 +15,29 @@ import {
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
 import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
+import type { NotificationPrefs } from '@/src/types/models';
 
 export default function BookerProfileScreen() {
   const router = useRouter();
   const insets = useAppSafeInsets();
-  const { user, logout } = useApp();
+  const { user, logout, updateProfile } = useApp();
   const { palette, mode, toggleTheme, shadow } = useTheme();
   const [busy, setBusy] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPrefs>({
+    messages: true,
+    bookings: true,
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    void marketplaceApi
+      .getNotificationPrefs()
+      .then(setPrefs)
+      .catch(() => undefined);
+  }, [user?.id]);
 
   const signOut = async () => {
     setBusy(true);
@@ -38,24 +52,24 @@ export default function BookerProfileScreen() {
   };
 
   return (
-    <Screen>
+    <Screen safeTop>
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + spacing.md,
-            paddingBottom: spacing.lg,
+            paddingTop: spacing.md,
+            paddingBottom: insets.bottom + 88,
           },
         ]}
         showsVerticalScrollIndicator={false}>
         <View style={[styles.card, shadow.soft, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <LinearGradient
-            colors={[...palette.gradient]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}>
-            <Ionicons name="person" size={28} color={palette.onPrimary} />
-          </LinearGradient>
+          <ProfileAvatar
+            avatarUrl={user?.avatarUrl}
+            editable={Boolean(user)}
+            onChangeAvatar={async (avatarUrl) => {
+              await updateProfile({ avatarUrl });
+            }}
+          />
           <AppText variant="h2">{user?.name ?? 'Guest'}</AppText>
           <AppText color={palette.muted}>{user?.email}</AppText>
           {user?.phone ? (
@@ -92,6 +106,18 @@ export default function BookerProfileScreen() {
             value="Spaces you liked"
             onPress={() => router.push('/(booker)/(tabs)/saved')}
           />
+          <SettingsRow
+            icon="chatbubbles-outline"
+            label="Messages"
+            value="Chats about your bookings"
+            onPress={() => router.push('/(booker)/(tabs)/messages')}
+          />
+          <SettingsRow
+            icon="notifications-outline"
+            label="Notification inbox"
+            value="Booking and message alerts"
+            onPress={() => router.push('/(booker)/notifications')}
+          />
         </View>
 
         <View style={styles.section}>
@@ -105,6 +131,38 @@ export default function BookerProfileScreen() {
             switchValue={mode === 'dark'}
             onSwitch={() => toggleTheme()}
           />
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            label="Message alerts"
+            value="Notify when hosts reply"
+            switchValue={prefs.messages}
+            onSwitch={() => {
+              const next = !prefs.messages;
+              setPrefs((p) => ({ ...p, messages: next }));
+              void marketplaceApi
+                .updateNotificationPrefs({ messages: next })
+                .catch(() => undefined);
+            }}
+          />
+          <SettingsRow
+            icon="calendar-outline"
+            label="Booking alerts"
+            value="Accept, reject, and status updates"
+            switchValue={prefs.bookings}
+            onSwitch={() => {
+              const next = !prefs.bookings;
+              setPrefs((p) => ({ ...p, bookings: next }));
+              void marketplaceApi
+                .updateNotificationPrefs({ bookings: next })
+                .catch(() => undefined);
+            }}
+          />
+          {Constants.appOwnership === 'expo' && Platform.OS === 'android' ? (
+            <AppText variant="caption" color={palette.muted}>
+              Push alerts are limited in Expo Go on Android. Use the in-app
+              notification inbox, or a development build for full push.
+            </AppText>
+          ) : null}
         </View>
 
         <SecondaryButton label="Log out" onPress={signOut} disabled={busy} />
@@ -129,14 +187,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     borderWidth: 1,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
   roleWrap: {
     marginTop: spacing.sm,

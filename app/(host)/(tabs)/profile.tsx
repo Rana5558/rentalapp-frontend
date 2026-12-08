@@ -1,10 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountSwitcherSheet } from '@/src/components/AccountSwitcherSheet';
+import { ProfileAvatar } from '@/src/components/ProfileAvatar';
 import { RoleIndicator } from '@/src/components/RoleIndicator';
 import {
   AppText,
@@ -15,15 +15,29 @@ import {
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
 import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
+import type { NotificationPrefs } from '@/src/types/models';
 
 export default function HostProfileScreen() {
   const router = useRouter();
   const insets = useAppSafeInsets();
-  const { user, logout } = useApp();
+  const { user, logout, updateProfile } = useApp();
   const { palette, mode, toggleTheme, shadow } = useTheme();
   const [busy, setBusy] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPrefs>({
+    messages: true,
+    bookings: true,
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    void marketplaceApi
+      .getNotificationPrefs()
+      .then(setPrefs)
+      .catch(() => undefined);
+  }, [user?.id]);
 
   const signOut = async () => {
     setBusy(true);
@@ -38,13 +52,13 @@ export default function HostProfileScreen() {
   };
 
   return (
-    <Screen>
+    <Screen safeTop>
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + spacing.md,
-            paddingBottom: spacing.lg,
+            paddingTop: spacing.md,
+            paddingBottom: insets.bottom + 88,
           },
         ]}
         showsVerticalScrollIndicator={false}>
@@ -54,13 +68,14 @@ export default function HostProfileScreen() {
             shadow.soft,
             { backgroundColor: palette.surface, borderColor: palette.border },
           ]}>
-          <LinearGradient
-            colors={[...palette.gradient]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}>
-            <Ionicons name="storefront-outline" size={28} color={palette.onPrimary} />
-          </LinearGradient>
+          <ProfileAvatar
+            avatarUrl={user?.avatarUrl}
+            fallbackIcon="storefront-outline"
+            editable={Boolean(user)}
+            onChangeAvatar={async (avatarUrl) => {
+              await updateProfile({ avatarUrl });
+            }}
+          />
           <AppText variant="h2">{user?.name ?? 'Host'}</AppText>
           {user?.businessName ? (
             <AppText variant="bodyStrong" color={palette.primary}>
@@ -103,12 +118,50 @@ export default function HostProfileScreen() {
             switchValue={mode === 'dark'}
             onSwitch={() => toggleTheme()}
           />
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            label="Message alerts"
+            value="Notify when guests reply"
+            switchValue={prefs.messages}
+            onSwitch={() => {
+              const next = !prefs.messages;
+              setPrefs((p) => ({ ...p, messages: next }));
+              void marketplaceApi
+                .updateNotificationPrefs({ messages: next })
+                .catch(() => undefined);
+            }}
+          />
+          <SettingsRow
+            icon="calendar-outline"
+            label="Booking alerts"
+            value="New requests and cancellations"
+            switchValue={prefs.bookings}
+            onSwitch={() => {
+              const next = !prefs.bookings;
+              setPrefs((p) => ({ ...p, bookings: next }));
+              void marketplaceApi
+                .updateNotificationPrefs({ bookings: next })
+                .catch(() => undefined);
+            }}
+          />
+          {Constants.appOwnership === 'expo' && Platform.OS === 'android' ? (
+            <AppText variant="caption" color={palette.muted}>
+              Push alerts are limited in Expo Go on Android. Use the in-app
+              notification inbox, or a development build for full push.
+            </AppText>
+          ) : null}
         </View>
 
         <View style={styles.section}>
           <AppText variant="label" color={palette.muted}>
             HOSTING
           </AppText>
+          <SettingsRow
+            icon="home-outline"
+            label="My properties"
+            value="Buildings and sites for your workspaces"
+            onPress={() => router.push('/(host)/properties' as never)}
+          />
           <SettingsRow
             icon="business-outline"
             label="My spaces"
@@ -120,6 +173,18 @@ export default function HostProfileScreen() {
             label="Booking requests"
             value="Accept or decline bookings"
             onPress={() => router.push('/(host)/(tabs)/bookings')}
+          />
+          <SettingsRow
+            icon="chatbubbles-outline"
+            label="Messages"
+            value="Chats with guests"
+            onPress={() => router.push('/(host)/(tabs)/messages')}
+          />
+          <SettingsRow
+            icon="notifications-outline"
+            label="Notification inbox"
+            value="Booking and message alerts"
+            onPress={() => router.push('/(host)/notifications')}
           />
         </View>
 
@@ -145,14 +210,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     borderWidth: 1,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
   roleWrap: {
     marginTop: spacing.sm,

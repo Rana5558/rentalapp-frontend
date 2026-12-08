@@ -9,11 +9,14 @@ import {
 } from '@/src/components/ui';
 import { categoryLabel } from '@/src/constants/amenities';
 import { useApp } from '@/src/context/AppProviders';
+import { useAppSafeInsets } from '@/src/hooks/useAppSafeInsets';
+import { TAB_SCROLL_BOTTOM_GAP } from '@/src/theme/tabs';
 import { spacing } from '@/src/theme/tokens';
 import { formatPriceLabel } from '@/src/utils/pricing';
 
 export default function SavedScreen() {
   const router = useRouter();
+  const insets = useAppSafeInsets();
   const { favorites, getPublishedSpaces, getSpace, toggleFavorite, user } =
     useApp();
 
@@ -30,7 +33,7 @@ export default function SavedScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: spacing.xl },
+          { paddingBottom: insets.bottom + TAB_SCROLL_BOTTOM_GAP },
           saved.length === 0 && styles.centered,
         ]}>
         {saved.length === 0 ? (
@@ -50,6 +53,7 @@ export default function SavedScreen() {
               priceLabel={formatPriceLabel(space.price, space.pricingType)}
               capacity={space.capacity}
               rating={space.rating}
+              reviewCount={space.reviewCount}
               image={space.photos[0] ?? ''}
               favorite
               onToggleFavorite={() => {

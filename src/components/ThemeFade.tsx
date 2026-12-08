@@ -1,26 +1,28 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 
 import { useTheme } from '@/src/context/ThemeProvider';
 
 /**
- * Softly fades the whole app when light/dark theme toggles.
+ * Soft fade only when the user toggles theme — not on every mount/re-render.
  */
 export function ThemeFade({ children }: { children: React.ReactNode }) {
   const { mode, palette } = useTheme();
   const opacity = useSharedValue(1);
+  const isFirst = useRef(true);
 
   useEffect(() => {
-    opacity.value = withSequence(
-      withTiming(0.4, { duration: 90 }),
-      withTiming(1, { duration: 260 }),
-    );
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    opacity.value = 0.85;
+    opacity.value = withTiming(1, { duration: 180 });
   }, [mode, opacity]);
 
   const style = useAnimatedStyle(() => ({

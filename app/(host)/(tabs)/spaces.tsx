@@ -4,11 +4,11 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
-  AppText,
-  EmptyState,
-  PrimaryButton,
-  Screen,
-  StatusBadge,
+    AppText,
+    EmptyState,
+    Screen,
+    SecondaryButton,
+    StatusBadge,
 } from '@/src/components/ui';
 import { categoryLabel } from '@/src/constants/amenities';
 import { useApp } from '@/src/context/AppProviders';
@@ -65,22 +65,21 @@ export default function HostSpacesScreen() {
 
   return (
     <Screen>
-      <View style={styles.top}>
-        <PrimaryButton
-          label="Add workspace"
-          onPress={() => router.push('/(host)/spaces/new')}
-        />
-      </View>
       <ScrollView
         contentContainerStyle={[
           styles.content,
           { paddingBottom: spacing.xl },
           spaces.length === 0 && styles.centered,
         ]}>
+        <SecondaryButton
+          label="Manage properties"
+          onPress={() => router.push('/(host)/properties' as never)}
+        />
+
         {spaces.length === 0 ? (
           <EmptyState
             title="No workspaces yet"
-            subtitle="List your first flexible workspace to start receiving bookings."
+            subtitle="Add a property first if you want, then list a workspace room or desk."
             actionLabel="Add workspace"
             onAction={() => router.push('/(host)/spaces/new')}
           />
@@ -88,21 +87,23 @@ export default function HostSpacesScreen() {
           spaces.map((space) => (
             <Pressable
               key={space.id}
-              style={[
+              style={({ pressed }) => [
                 styles.card,
                 shadow.card,
                 { backgroundColor: palette.surface },
+                pressed && { opacity: 0.94 },
               ]}
-              onPress={() =>
-                router.push(`/(host)/spaces/${space.id}/edit`)
-              }>
+              onPress={() => router.push(`/(host)/spaces/${space.id}/edit`)}>
               <SpaceThumb space={space} />
               <View style={styles.body}>
                 <View style={styles.row}>
                   <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
                     {space.name}
                   </AppText>
-                  <StatusBadge label={space.status} tone={listingTone(space.status)} />
+                  <StatusBadge
+                    label={space.status}
+                    tone={listingTone(space.status)}
+                  />
                 </View>
                 <AppText variant="caption" color={palette.muted}>
                   {space.city} · {categoryLabel(space.category)}
@@ -110,6 +111,29 @@ export default function HostSpacesScreen() {
                 <AppText variant="bodyStrong" color={palette.primary}>
                   {formatPriceLabel(space.price, space.pricingType)}
                 </AppText>
+
+                <Pressable
+                  style={styles.reviewsRow}
+                  onPress={() => {
+                    router.push({
+                      pathname: '/(host)/spaces/[id]/reviews',
+                      params: { id: space.id },
+                    });
+                  }}
+                  hitSlop={6}>
+                  <AppText variant="caption" color={palette.primary}>
+                    {space.reviewCount > 0
+                      ? `★ ${space.rating.toFixed(1)}`
+                      : '★ —'}
+                  </AppText>
+                  <AppText variant="caption" color={palette.muted}>
+                    {space.reviewCount > 0
+                      ? `${space.reviewCount} ${
+                          space.reviewCount === 1 ? 'review' : 'reviews'
+                        } · View`
+                      : 'No reviews · View'}
+                  </AppText>
+                </Pressable>
               </View>
             </Pressable>
           ))
@@ -120,7 +144,6 @@ export default function HostSpacesScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   content: {
     padding: spacing.lg,
     gap: spacing.md,
@@ -132,10 +155,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'stretch',
-    minHeight: 104,
+    minHeight: 112,
   },
   thumbWrap: {
-    width: 104,
+    width: 112,
     alignSelf: 'stretch',
     overflow: 'hidden',
   },
@@ -145,7 +168,7 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     gap: 4,
     justifyContent: 'center',
   },
@@ -153,5 +176,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  reviewsRow: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
 });

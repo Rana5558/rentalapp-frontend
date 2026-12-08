@@ -1,18 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
   EmptyState,
+  PrimaryButton,
   Screen,
   SecondaryButton,
   StatusBadge,
 } from '@/src/components/ui';
 import { useApp } from '@/src/context/AppProviders';
 import { useTheme } from '@/src/context/ThemeProvider';
+import { marketplaceApi } from '@/src/services/marketplaceApi';
 import { radius, spacing } from '@/src/theme/tokens';
-import type { BookingStatus } from '@/src/types/models';
+import type { BookingStatus, Review } from '@/src/types/models';
 import { formatDisplayDate } from '@/src/utils/dates';
 import { formatMoney } from '@/src/utils/pricing';
 
@@ -25,6 +27,12 @@ function statusTone(
   return 'neutral';
 }
 
+function bookingEnded(date: string, endTime: string) {
+  const end = new Date(`${date}T${endTime}:00`);
+  if (Number.isNaN(end.getTime())) return false;
+  return end.getTime() <= Date.now();
+}
+
 export default function BookerBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -32,10 +40,30 @@ export default function BookerBookingDetailScreen() {
   const { getBooking, getSpace, updateBookingStatus, refreshToken } = useApp();
   void refreshToken;
   const [busy, setBusy] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [existingReview, setExistingReview] = useState<Review | null | undefined>(
+    undefined,
+  );
 
   const booking = id ? getBooking(id) : undefined;
   const space = booking ? getSpace(booking.spaceId) : undefined;
+
+  useEffect(() => {
+    if (!booking) return;
+    let cancelled = false;
+    void marketplaceApi
+      .getBookingReview(booking.id)
+      .then((review) => {
+        if (!cancelled) setExistingReview(review);
+      })
+      .catch(() => {
+        if (!cancelled) setExistingReview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [booking?.id, booking?.status]);
 
   if (!booking) {
     return (
@@ -62,6 +90,11 @@ export default function BookerBookingDetailScreen() {
   };
 
   const canCancel = booking.status === 'pending' || booking.status === 'confirmed';
+  const canReview =
+    !existingReview &&
+    (booking.status === 'completed' ||
+      (booking.status === 'confirmed' &&
+        bookingEnded(booking.date, booking.endTime)));
 
   return (
     <Screen>
@@ -87,6 +120,16 @@ export default function BookerBookingDetailScreen() {
           <Row label="Base" value={formatMoney(booking.basePrice)} />
           <Row label="Service fee" value={formatMoney(booking.serviceFee)} />
           <Row label="Total" value={formatMoney(booking.totalPrice)} strong />
+          <Row
+            label="Payment"
+            value={
+              booking.paymentStatus === 'paid'
+                ? 'Paid'
+                : booking.paymentStatus === 'refunded'
+                  ? 'Refunded'
+                  : 'Unpaid'
+            }
+          />
         </View>
 
         {space ? (
@@ -116,10 +159,66 @@ export default function BookerBookingDetailScreen() {
           </View>
         ) : null}
 
+        {existingReview ? (
+          <View
+            style={[
+              styles.card,
+              shadow.soft,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}>
+            <AppText variant="h3">Your review</AppText>
+            <AppText variant="bodyStrong" color={palette.primary}>
+              {'★'.repeat(existingReview.rating)}
+              {'☆'.repeat(5 - existingReview.rating)}
+            </AppText>
+            {existingReview.comment ? (
+              <AppText color={palette.muted}>{existingReview.comment}</AppText>
+            ) : null}
+          </View>
+        ) : null}
+
         {error ? (
           <AppText variant="caption" color={palette.danger}>
             {error}
           </AppText>
+        ) : null}
+
+        <PrimaryButton
+          label={chatBusy ? 'Opening chat…' : 'Message host'}
+          loading={chatBusy}
+          onPress={() => {
+            void (async () => {
+              setChatBusy(true);
+              setError(undefined);
+              try {
+                const conversation = await marketplaceApi.openConversation(
+                  booking.id,
+                );
+                router.push({
+                  pathname: '/(booker)/chat/[id]',
+                  params: { id: conversation.id },
+                });
+              } catch (e) {
+                setError(
+                  e instanceof Error ? e.message : 'Could not open chat',
+                );
+              } finally {
+                setChatBusy(false);
+              }
+            })();
+          }}
+        />
+
+        {canReview ? (
+          <PrimaryButton
+            label="Write a review"
+            onPress={() =>
+              router.push({
+                pathname: '/(booker)/write-review',
+                params: { bookingId: booking.id },
+              })
+            }
+          />
         ) : null}
 
         {canCancel ? (

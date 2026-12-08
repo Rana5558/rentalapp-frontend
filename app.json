@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.offility.app"
+      "bundleIdentifier": "com.offility.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Offility uses your location to show nearby workspaces on the map."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +25,9 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.offility.app",
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -33,6 +38,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "react-native-maps",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Offility to use your location to find nearby workspaces."
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -45,6 +57,14 @@
           "image": "./assets/images/offility-brand-mark.png",
           "resizeMode": "contain",
           "backgroundColor": "#F8F9FA"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#FF6B6B",
+          "defaultChannel": "default"
         }
       ]
     ],

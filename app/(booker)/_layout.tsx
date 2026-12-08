@@ -26,6 +26,14 @@ export default function BookerLayout() {
         options={{ headerShown: true, title: 'Space', headerShadowVisible: false }}
       />
       <Stack.Screen
+        name="reviews/[spaceId]"
+        options={{
+          headerShown: true,
+          title: 'Guest reviews',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
         name="booking/configure"
         options={{
           headerShown: true,
@@ -51,6 +59,30 @@ export default function BookerLayout() {
         options={{
           headerShown: true,
           title: 'Booking detail',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="write-review"
+        options={{
+          headerShown: true,
+          title: 'Write a review',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="chat/[id]"
+        options={{
+          headerShown: true,
+          title: 'Chat',
+          headerShadowVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          headerShown: true,
+          title: 'Notifications',
           headerShadowVisible: false,
         }}
       />
